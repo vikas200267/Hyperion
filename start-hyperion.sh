@@ -18,7 +18,7 @@ NC='\033[0m' # No Color
 # Project root directory
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$PROJECT_ROOT/app"
-PHASE6_DIR="$PROJECT_ROOT/app/phase6"
+BACKEND_DIR="$PROJECT_ROOT/backend"
 
 echo -e "${CYAN}═══════════════════════════════════════════════════════════════════════════${NC}"
 echo -e "${CYAN}                   PROJECT HYPERION - FULL STACK STARTUP${NC}"
@@ -76,17 +76,14 @@ echo -e "${GREEN}✅ Python $(python3 --version)${NC}"
 
 echo ""
 
-# Step 2: Check Phase 6 environment
-echo -e "${CYAN}Step 2: Checking Phase 6 configuration...${NC}"
+# Step 2: Check Backend environment
+echo -e "${CYAN}Step 2: Checking Backend configuration...${NC}"
 
-if [ ! -f "$PHASE6_DIR/.env" ]; then
-    echo -e "${YELLOW}⚠️  Phase 6 .env file not found${NC}"
+if [ ! -f "$BACKEND_DIR/.env" ]; then
+    echo -e "${YELLOW}⚠️  Backend .env file not found${NC}"
     echo -e "${YELLOW}   Creating from .env.example...${NC}"
-    cp "$PHASE6_DIR/.env.example" "$PHASE6_DIR/.env"
-    echo -e "${RED}❌ Please edit $PHASE6_DIR/.env with your API keys${NC}"
-    echo -e "${RED}   Required: OPENWEATHER_API_KEY, CARDANO_SK_HEX${NC}"
-    echo -e "${YELLOW}   Run: npm run phase6:keygen to generate Cardano keys${NC}"
-    exit 1
+    cp "$BACKEND_DIR/.env.example" "$BACKEND_DIR/.env"
+    echo -e "${GREEN}✅ Created $BACKEND_DIR/.env from .env.example${NC}"
 fi
 
 # Step 2.5: Check and prompt for Blockfrost API Key
@@ -178,25 +175,25 @@ kill_port 8000
 echo -e "${GREEN}✅ Ports cleared${NC}"
 echo ""
 
-# Step 4: Start Phase 6 backend
-echo -e "${CYAN}Step 4: Starting Phase 6 Oracle Backend (Port 8000)...${NC}"
-cd "$PHASE6_DIR"
+# Step 4: Start Consolidated backend
+echo -e "${CYAN}Step 4: Starting Hyperion Consolidated Backend (Port 8000)...${NC}"
+cd "$BACKEND_DIR"
 
-# Start Phase 6 in background
-nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > "$PROJECT_ROOT/phase6.log" 2>&1 &
-PHASE6_PID=$!
-echo -e "${GREEN}✅ Phase 6 started (PID: $PHASE6_PID)${NC}"
+# Start Backend in background
+nohup python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 > "$PROJECT_ROOT/backend.log" 2>&1 &
+BACKEND_PID=$!
+echo -e "${GREEN}✅ Backend started (PID: $BACKEND_PID)${NC}"
 
-# Wait for Phase 6 to be healthy
-echo -e "${YELLOW}⏳ Waiting for Phase 6 to be ready...${NC}"
-for i in {1..30}; do
-    if check_phase6_health; then
-        echo -e "${GREEN}✅ Phase 6 backend is healthy${NC}"
+# Wait for Backend to be healthy
+echo -e "${YELLOW}⏳ Waiting for Backend to be ready...${NC}"
+for i in {1..15}; do
+    if curl -s http://localhost:8000/health >/dev/null 2>&1 ; then
+        echo -e "${GREEN}✅ Backend is healthy!${NC}"
         break
     fi
-    if [ $i -eq 30 ]; then
-        echo -e "${RED}❌ Phase 6 failed to start. Check logs: tail -f $PROJECT_ROOT/phase6.log${NC}"
-        kill $PHASE6_PID 2>/dev/null || true
+    if [ $i -eq 15 ]; then
+        echo -e "${RED}❌ Backend failed to start. Check logs: tail -f $PROJECT_ROOT/backend.log${NC}"
+        kill $BACKEND_PID 2>/dev/null || true
         exit 1
     fi
     sleep 1

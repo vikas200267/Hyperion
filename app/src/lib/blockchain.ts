@@ -1,25 +1,53 @@
 /**
  * Cardano Blockchain Integration
- * Uses Blockfrost API via MeshJS to rapidly query the Cardano network
- * 
- * Purpose:
- * - Fetch real-time asset balances
- * - Query transaction history
- * - Read smart contract data
- * - Offload the need to run a local full node
+ * Uses Blockfrost REST API to query the Cardano network
  */
 
-import { BlockfrostProvider } from '@meshsdk/core';
 import { config } from './config';
 
-// Initialize the Blockfrost Provider with API Key from environment
-// For preprod testnet, use: preprodbcpV680ZAfVbVXQn2fvz5kLeJJQOOhK9
-// For mainnet, replace with your mainnet API key
-const blockfrostApiKey = config.blockfrostApiKey || process.env.NEXT_PUBLIC_BLOCKFROST_KEY || 'preprodbcpV680ZAfVbVXQn2fvz5kLeJJQOOhK9';
+const blockfrostApiKey = config.blockfrostApiKey || process.env.NEXT_PUBLIC_BLOCKFROST_KEY || '';
+const network = config.cardanoNetwork || 'preprod';
+const blockfrostBaseUrl = `https://cardano-${network.toLowerCase()}.blockfrost.io/api/v0`;
 
-export const blockchainProvider = new BlockfrostProvider(blockfrostApiKey);
+async function blockfrostFetch<T>(endpoint: string): Promise<T | null> {
+  try {
+    const res = await fetch(`${blockfrostBaseUrl}${endpoint}`, {
+      headers: {
+        project_id: blockfrostApiKey,
+      },
+      next: { revalidate: 15 },
+    });
+    if (!res.ok) {
+      return null;
+    }
+    return await res.json();
+  } catch (err) {
+    console.error(`Blockfrost fetch error on ${endpoint}:`, err);
+    return null;
+  }
+}
 
-// Smart Contract Addresses (To be updated after contract deployment - Phase 2)
+export const blockchainProvider = {
+  async fetchAddressUTxOs(address: string) {
+    const utxos = await blockfrostFetch<any[]>(`/addresses/${encodeURIComponent(address)}/utxos`);
+    if (!utxos || !Array.isArray(utxos)) return [];
+    return utxos.map(u => ({
+      input: { txHash: u.tx_hash, outputIndex: u.output_index },
+      output: {
+        address,
+        amount: u.amount || [],
+        dataHash: u.data_hash,
+      }
+    }));
+  },
+  async fetchAddressTransactions(address: string) {
+    const txs = await blockfrostFetch<any[]>(`/addresses/${encodeURIComponent(address)}/transactions`);
+    if (!txs || !Array.isArray(txs)) return [];
+    return txs.map(t => ({ hash: t.tx_hash }));
+  }
+};
+
+// Smart Contract Addresses
 export const TREASURY_SCRIPT_ADDRESS = process.env.NEXT_PUBLIC_TREASURY_ADDRESS || "addr_test1...";
 export const POLICY_ID_HURRICANE = process.env.NEXT_PUBLIC_POLICY_ID_HURRICANE || "1234abcd...";
 export const POLICY_ID_FLIGHT = process.env.NEXT_PUBLIC_POLICY_ID_FLIGHT || "5678efgh...";
@@ -27,15 +55,13 @@ export const POLICY_ID_CROP = process.env.NEXT_PUBLIC_POLICY_ID_CROP || "9012ijk
 
 /**
  * Fetch the balance of a Cardano address
- * @param address - Cardano address (e.g., addr1...)
- * @returns Balance in Lovelace (1 ADA = 1,000,000 Lovelace)
  */
 export async function fetchAddressBalance(address: string): Promise<number> {
   try {
     const utxos = await blockchainProvider.fetchAddressUTxOs(address);
     const totalLovelace = utxos.reduce((sum, utxo) => {
-      const lovelaceAmount = utxo.output.amount.find(asset => asset.unit === 'lovelace');
-      return sum + (lovelaceAmount ? parseInt(lovelaceAmount.quantity) : 0);
+      const lovelaceAmount = utxo.output.amount.find((asset: any) => asset.unit === 'lovelace');
+      return sum + (lovelaceAmount ? parseInt(lovelaceAmount.quantity, 10) : 0);
     }, 0);
     return totalLovelace;
   } catch (error) {
@@ -46,8 +72,6 @@ export async function fetchAddressBalance(address: string): Promise<number> {
 
 /**
  * Fetch all assets (tokens/NFTs) owned by an address
- * @param address - Cardano address
- * @returns Array of assets with policy ID and asset name
  */
 export async function fetchAddressAssets(address: string): Promise<Array<{ unit: string; quantity: string }>> {
   try {
@@ -55,9 +79,8 @@ export async function fetchAddressAssets(address: string): Promise<Array<{ unit:
     const assets: Array<{ unit: string; quantity: string }> = [];
     
     utxos.forEach(utxo => {
-      utxo.output.amount.forEach(asset => {
+      utxo.output.amount.forEach((asset: any) => {
         if (asset.unit !== 'lovelace') {
-          // Find if asset already exists in array
           const existingAsset = assets.find(a => a.unit === asset.unit);
           if (existingAsset) {
             existingAsset.quantity = (BigInt(existingAsset.quantity) + BigInt(asset.quantity)).toString();
@@ -77,8 +100,6 @@ export async function fetchAddressAssets(address: string): Promise<Array<{ unit:
 
 /**
  * Fetch transaction history for an address
- * @param address - Cardano address
- * @returns Array of transaction hashes
  */
 export async function fetchAddressTransactions(address: string): Promise<string[]> {
   try {
@@ -92,8 +113,6 @@ export async function fetchAddressTransactions(address: string): Promise<string[
 
 /**
  * Fetch UTxOs at a specific script address (for treasury monitoring)
- * @param scriptAddress - Plutus script address
- * @returns Array of UTxOs locked at the script
  */
 export async function fetchTreasuryUTxOs(scriptAddress: string = TREASURY_SCRIPT_ADDRESS) {
   try {
@@ -107,12 +126,11 @@ export async function fetchTreasuryUTxOs(scriptAddress: string = TREASURY_SCRIPT
 
 /**
  * Calculate total value locked in treasury
- * @returns Total ADA locked in treasury script
  */
 export async function fetchTreasuryTVL(): Promise<number> {
   try {
     const balance = await fetchAddressBalance(TREASURY_SCRIPT_ADDRESS);
-    return balance / 1_000_000; // Convert to ADA
+    return balance / 1_000_000;
   } catch (error) {
     console.error('Error fetching treasury TVL:', error);
     return 0;
@@ -121,7 +139,6 @@ export async function fetchTreasuryTVL(): Promise<number> {
 
 /**
  * Fetch protocol statistics from blockchain
- * @returns Object with protocol metrics
  */
 export async function fetchProtocolStats() {
   try {
@@ -129,9 +146,9 @@ export async function fetchProtocolStats() {
     
     return {
       totalValueLocked: tvl,
-      policyReserves: tvl * 0.7, // Estimate: 70% in reserves
-      availableLiquidity: tvl * 0.3, // Estimate: 30% liquid
-      collateralizationRatio: 142, // This would come from contract state
+      policyReserves: tvl * 0.7,
+      availableLiquidity: tvl * 0.3,
+      collateralizationRatio: 142,
       lastUpdated: new Date().toISOString(),
     };
   } catch (error) {
@@ -148,9 +165,6 @@ export async function fetchProtocolStats() {
 
 /**
  * Check if a policy NFT exists for a specific policy type
- * @param address - User's Cardano address
- * @param policyId - Policy ID to check for
- * @returns Boolean indicating if user owns the policy NFT
  */
 export async function hasPolicyNFT(address: string, policyId: string): Promise<boolean> {
   try {
@@ -164,14 +178,11 @@ export async function hasPolicyNFT(address: string, policyId: string): Promise<b
 
 /**
  * Fetch all policy NFTs owned by an address
- * @param address - User's Cardano address
- * @returns Array of policy NFTs with metadata
  */
 export async function fetchUserPolicies(address: string) {
   try {
     const assets = await fetchAddressAssets(address);
     
-    // Filter for known policy IDs
     const policyNFTs = assets.filter(asset => 
       asset.unit.startsWith(POLICY_ID_HURRICANE) ||
       asset.unit.startsWith(POLICY_ID_FLIGHT) ||
@@ -179,8 +190,8 @@ export async function fetchUserPolicies(address: string) {
     );
     
     return policyNFTs.map(nft => ({
-      policyId: nft.unit.slice(0, 56), // First 56 chars = policy ID
-      assetName: nft.unit.slice(56), // Remaining = asset name
+      policyId: nft.unit.slice(0, 56),
+      assetName: nft.unit.slice(56),
       quantity: nft.quantity,
       unit: nft.unit,
     }));
@@ -190,7 +201,4 @@ export async function fetchUserPolicies(address: string) {
   }
 }
 
-/**
- * Export provider for direct use in components
- */
 export { blockfrostApiKey };

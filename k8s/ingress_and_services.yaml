@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hyperion-backend-svc
+  namespace: hyperion-prod
+  labels:
+    app: hyperion-backend
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+  selector:
+    app: hyperion-backend
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hyperion-ingress
+  namespace: hyperion-prod
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "5"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    nginx.ingress.kubernetes.io/limit-rps: "10000"
+spec:
+  tls:
+    - hosts:
+        - api.hyperion.insurance
+      secretName: hyperion-api-tls
+  rules:
+    - host: api.hyperion.insurance
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hyperion-backend-svc
+                port:
+                  number: 8000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hyperion-config
+  namespace: hyperion-prod
+data:
+  DATABASE_URL: "postgresql+psycopg2://hyperion_user@hyperion-postgres:5432/hyperion_db"
+  CORS_ORIGINS: "https://app.hyperion.insurance,http://localhost:3000"
+  WEATHER_CACHE_TTL: "60"
+  FREELLM_BASE_URL: "http://localhost:3001/v1"
+  FREELLM_MODEL: "auto:smart"

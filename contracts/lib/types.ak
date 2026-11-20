@@ -3,6 +3,9 @@
 // Common types used across validators
 // =============================================================================
 
+use cardano/transaction.{OutputReference}
+use hyperion/contracts/phase3_types.{Phase3OracleRedeemer}
+
 // Oracle data structure for parametric triggers
 pub type OracleData {
   source_id: ByteArray,
@@ -40,4 +43,24 @@ pub type ProtocolConfig {
   fee_bps: Int,
   min_premium: Int,
   max_coverage: Int,
+}
+
+// Policy state representing an insurance policy
+pub type PolicyState {
+  owner: ByteArray,
+  premium_paid: Int,
+  coverage_amount: Int,
+  trigger_threshold: Int,        // Wind speed threshold in m/s × 100
+  expiry_slot: Int,
+  is_active: Bool,
+  oracle_ref: OutputReference,   // Reference to Phase 3 Oracle UTxO
+  policy_id: ByteArray,          // 28-byte policy identifier
+}
+
+// Redeemer actions for the policy validator
+pub type PolicyAction {
+  CreatePolicy
+  TriggerPayout { oracle_redeemer: Phase3OracleRedeemer }
+  CancelPolicy
+  ExpirePolicy
 }

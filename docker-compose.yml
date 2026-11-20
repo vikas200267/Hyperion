@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hyperion-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY:-}
+      - BLOCKFROST_API_KEY=${BLOCKFROST_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - FREELLM_BASE_URL=${FREELLM_BASE_URL:-http://host.docker.internal:3001/v1}
+      - FREELLM_API_KEY=${FREELLM_API_KEY:-freellmapi-99b76f737e8084bfaa592e1c6e489a3ff2ff5666f92f6082}
+      - FREELLM_MODEL=${FREELLM_MODEL:-auto:smart}
+      - CARDANO_SK_HEX=${CARDANO_SK_HEX:-000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f}
+      - DATABASE_URL=sqlite:///./hyperion.db
+      - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+    volumes:
+      - hyperion-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: hyperion-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:8000
+      - BACKEND_URL=http://backend:8000
+      - NEXT_PUBLIC_CARDANO_NETWORK=Preprod
+      - NEXT_PUBLIC_BLOCKFROST_API_KEY=${NEXT_PUBLIC_BLOCKFROST_API_KEY:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  hyperion-data:

@@ -15,10 +15,21 @@ export function Header() {
   }, []);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      const statuses: ('online' | 'warning' | 'offline')[] = ['online', 'online', 'online', 'warning'];
-      setSystemStatus(statuses[Math.floor(Math.random() * statuses.length)]);
-    }, 5000);
+    const checkSystem = async () => {
+      try {
+        const res = await fetch('/api/health');
+        if (res.ok) {
+          const data = await res.json();
+          setSystemStatus(data.status === 'healthy' ? 'online' : 'warning');
+        } else {
+          setSystemStatus('offline');
+        }
+      } catch {
+        setSystemStatus('offline');
+      }
+    };
+    checkSystem();
+    const interval = setInterval(checkSystem, 15000);
     return () => clearInterval(interval);
   }, []);
 

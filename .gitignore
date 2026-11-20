@@ -339,7 +339,14 @@ $RECYCLE.BIN/
 # Environment & Secrets
 # =============================================================================
 
-# dotenv environment variable files
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+hyperion.db
+backend/hyperion.db
+
+# Dotenv environment variable files
 .env
 .env.local
 .env.development.local

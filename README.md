@@ -30,6 +30,34 @@
 
 ---
 
+## 🚀 Quick Start
+
+### Option 1: Local Development (PowerShell / Windows)
+```powershell
+# 1. Start both Backend (Port 8000) and Frontend (Port 3000)
+.\start-hyperion.ps1
+```
+
+### Option 2: Local Development (Linux / macOS / Bash)
+```bash
+# 1. Make executable and run
+chmod +x start-hyperion.sh
+./start-hyperion.sh
+```
+
+### Option 3: Docker Compose
+```bash
+docker-compose up --build
+```
+
+### Service URLs
+- **DApp Frontend**: http://localhost:3000
+- **FastAPI Backend**: http://localhost:8000
+- **Swagger Documentation**: http://localhost:8000/docs
+- **Health Verification**: http://localhost:8000/health
+
+---
+
 ## 🏗️ Architecture
 
 ```
@@ -61,10 +89,10 @@
 
 | Component | Technology | Purpose |
 |-----------|------------|---------|
-| **Frontend** (`/app`) | Next.js 14, Mesh SDK, Framer Motion | User interface, wallet connection, policy management |
-| **AI Backend** (`/swarm`) | FastAPI, CrewAI, Google Gemini | Risk assessment, claim verification, agent orchestration |
-| **Smart Contracts** (`/contracts`) | Aiken | On-chain policy logic, parametric triggers, payouts |
-| **Scaling Layer** (`/hydra`) | Hydra Head Protocol | High-throughput micro-transactions, instant settlements |
+| **Frontend** (`/app`) | Next.js 14, TailwindCSS, CIP-30 Lucid | User interface, wallet connection, policy management, telemetry |
+| **Consolidated Backend** (`/backend`) | FastAPI, SQLAlchemy, Ed25519, Open-Meteo | Deterministic risk engine, live weather ingestion, 3-agent oracle swarm, forensics |
+| **Smart Contracts** (`/contracts`) | Aiken v1.1 | Parameterized treasury vault, parametric policy verification, value conservation |
+| **Deployment** | Docker Compose, GitHub Actions | Containerized orchestration and automated verification |
 
 ---
 

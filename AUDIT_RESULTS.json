@@ -1,0 +1,1455 @@
+{
+  "results": [
+    {
+      "critical_defects": [
+        {
+          "category": "security",
+          "description": "A live Blockfrost Preprod Project API key ('preprodbcpV680ZAfVbVXQn2fvz5kLeJJQOOhK9') is hardcoded and committed directly in .env.example (lines 22 and 24). This exposes real Cardano infrastructure credentials publicly.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/.env.example",
+          "fix": "Revoke the compromised Blockfrost API key immediately on blockfrost.io and replace lines 22-24 with generic placeholders such as 'your_blockfrost_project_id'.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "integration",
+          "description": "Environment variable naming collision and mismatch: Lines 23 and 42 declare NEXT_PUBLIC_BLOCKFROST_API_KEY, while line 24 declares NEXT_PUBLIC_BLOCKFROST_KEY. WalletProvider.tsx looks strictly for NEXT_PUBLIC_BLOCKFROST_API_KEY. Network casing is also inconsistent ('preprod' on line 18 vs 'Preprod' on line 43).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/.env.example",
+          "fix": "Standardize on NEXT_PUBLIC_BLOCKFROST_API_KEY, remove duplicate declarations, and enforce consistent casing for NEXT_PUBLIC_CARDANO_NETWORK.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Placeholder contract addresses and UTXO references (NEXT_PUBLIC_TREASURY_ADDRESS=addr_test1..., NEXT_PUBLIC_POLICY_ID_HURRICANE=1234abcd..., NEXT_PUBLIC_ORACLE_UTXO_REF=txhash#0) pose as valid deployment configurations but are non-functional stubs.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/.env.example",
+          "fix": "Add validation or an automated config check ensuring real contract hashes and UTXO references from deployment artifacts are supplied before starting the app.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Scripts phase6:install, phase6:dev, phase6:prod, and phase6:keygen in package.json (lines 12-16) use an invalid path 'cd ../phase6'. The directory 'phase6' does not exist in the repository; the backend code is located under 'swarm'. These scripts fail immediately upon execution.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/package.json",
+          "fix": "Update package.json scripts to point to '../swarm' instead of '../phase6' (e.g. 'cd ../swarm && uvicorn app.main:app ...').",
+          "severity": "HIGH"
+        },
+        {
+          "category": "broken_import",
+          "description": "CSL version incompatibility: package.json installs @emurgo/cardano-serialization-lib-browser ^15.0.3 alongside lucid-cardano ^0.10.11. Lucid internally requires CSL v11.x; CSL v15 introduces breaking API changes and WASM binding collisions.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/package.json",
+          "fix": "Align @emurgo/cardano-serialization-lib-browser to Lucid's supported peer version (^11.5.0) or remove the direct dependency if only interacting via Lucid.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Heavy unused dependencies @meshsdk/core (^1.6.0) and @meshsdk/react (^1.6.0) are installed, but the frontend codebase exclusively uses lucid-cardano. Mesh SDK is completely unused.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/package.json",
+          "fix": "Remove @meshsdk/core and @meshsdk/react from package.json dependencies to reduce bundle size and dependency bloat.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "next.config.js directly reassigns config.experiments = { asyncWebAssembly: true, layers: true } (lines 6-9), overriding Next.js 14 default and experimental webpack configurations (such as topLevelAwait and internal optimizations).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/next.config.js",
+          "fix": "Spread existing experiments: config.experiments = { ...config.experiments, asyncWebAssembly: true, layers: true, topLevelAwait: true }.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "broken_import",
+          "description": "Webpack resolve fallbacks set crypto: false, stream: false, assert: false (lines 12-26). Cardano libraries (Lucid, CSL, Blockfrost) depend on Node cryptographic primitives and stream/buffer utilities, causing runtime crashes when building or signing transactions in browser environments.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/next.config.js",
+          "fix": "Provide browser-compatible polyfills (e.g. stream-browserify, crypto-browserify) or configure webpack ProvidePlugin for Buffer/process instead of disabling them with 'false'.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "tsconfig.json does not specify a 'target' under compilerOptions (defaults to ES5/ES6), which is incompatible with modern ECMAScript features used by Cardano SDKs such as BigInt literals (0n) and top-level await.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/tsconfig.json",
+          "fix": "Add '\\\"target\\\": \\\"ES2022\\\"' (or '\\\"ESNext\\\"') under compilerOptions in tsconfig.json.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Root layout and page lack Suspense boundaries and proper hydration shielding. Page.tsx uses unnecessary 'use client' while HyperionMain accesses browser-only APIs (localStorage, window.cardano) without Suspense fallbacks.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/app/page.tsx",
+          "fix": "Wrap HyperionMain in a client-side Suspense boundary with a loading spinner, and remove unnecessary 'use client' from page.tsx.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "Providers.tsx hardcodes network=\\\"Preprod\\\" on line 14 instead of reading from process.env.NEXT_PUBLIC_CARDANO_NETWORK, preventing network switching to Mainnet or Preview without manual code changes.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/Providers.tsx",
+          "fix": "Pass network dynamically: network={(process.env.NEXT_PUBLIC_CARDANO_NETWORK as any) || 'Preprod'}.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "WalletProvider.tsx logs the Blockfrost API key prefix to the client browser console in useEffect on mount (line 137: envKey: process.env.NEXT_PUBLIC_BLOCKFROST_API_KEY?.slice(0, 10) + '...').",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/context/WalletProvider.tsx",
+          "fix": "Remove API key logging from client-side console logs.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "Blockfrost API key is exposed on the client through NEXT_PUBLIC_BLOCKFROST_API_KEY and passed directly into the client-side Lucid instance (lines 233-252), allowing any visitor to extract the project's secret API key.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/context/WalletProvider.tsx",
+          "fix": "Proxy Blockfrost requests through a Next.js server route (e.g. /api/blockfrost) to keep the API key on the backend.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Fragile stake address retrieval on line 312: lucid.wallet.rewardAddress() can throw an unhandled exception if the connected wallet has no registered reward/stake address (e.g. enterprise addresses), aborting the entire wallet connection sequence.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/context/WalletProvider.tsx",
+          "fix": "Wrap lucid.wallet.rewardAddress() in a try/catch block and fallback to null.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Aggressive dual polling: fastPoll (1s) and slowPoll (5s) run concurrently on mount, and detectWallets() calls setAvailableWallets(wallets) with a new array reference every second (lines 192-217), causing continuous re-rendering of all dependent components.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/context/WalletProvider.tsx",
+          "fix": "Only activate slowPoll after fastPoll completes, and only update availableWallets when the detected wallet list or installed states actually change.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "The signMessage utility (lines 444-457) is implemented and exposed on the wallet context but is never called anywhere in the application.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/context/WalletProvider.tsx",
+          "fix": "Integrate signMessage into CIP-8/CIP-30 authentication challenges or remove it.",
+          "severity": "LOW"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Policy purchase in Live Account mode does NOT execute on-chain. Lines 1741-1756 simply decrement local React state (setLiveWallet(prev => ({ ...prev, balance: prev.balance - basePremium }))) and push a policy object to state. No Lucid smart contract transaction is built, no ADA is sent to the treasury contract, and no policy NFT is minted.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Implement Cardano transaction building and submission via Lucid (lucid.newTx().payToContract(...) with datum) to lock premium and record the policy on-chain.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Claim payouts are completely fake and ephemeral. Lines 1443-1447 simply add payout numbers to liveWallet.balance in React state. Thirty seconds later, the balance polling interval (lines 276-294) queries the real blockchain balance via Lucid getBalance() and overwrites liveWallet.balance, erasing the payout.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Implement on-chain claim payout settlement via smart contract script UTXO spending with oracle signatures.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "AI claim validation is entirely fabricated with Math.random(). In validateClaimReport (lines 396-455), claims are approved or rejected based on Math.random() > 0.85 and Math.random() > 0.9, and readings are taken from a mock agent generator instead of real oracle data. Real AI agents or backend models are never invoked.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Replace validateClaimReport with calls to useOracle().executeOracle() to obtain authentic, cryptographically signed oracle decisions from the Sentinel Swarm.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "Fake AI agent sensor readings and weather feeds: Lines 544-564 generate synthetic values every 5 seconds using Math.random() (currentValue: policy.threshold * (0.7 + Math.random() * 0.5), reputation: 88 + Math.floor(Math.random() * 12)) and display them as real-time oracle feeds.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Replace the synthetic setInterval generator with real telemetry fetched from the Phase 6 Sentinel Swarm oracle backend.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Hardcoded fake Cardano addresses and randomized balances: Lines 507-511 hardcode mainnet addresses for Nami, Eternl, and Flint, with randomized balances (2500 + Math.floor(Math.random() * 5000)). Lines 211 and 305 hardcode a fake demo address demo_addr1qx2kd28nq8ac5prwg32hhvudlwggpgfp8utlyqxu7.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Eliminate hardcoded fake wallet addresses and randomized balance generation. Require genuine CIP-30 wallet connection for all balance and transaction queries.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Hardcoded Treasury telemetry: Lines 1519-1555 display static numbers for Total Value Locked ('1.2M ADA'), Policy Reserves ('850K ADA'), Available Liquidity ('350K ADA'), Active Policies ('127'), and Collateralization Ratio ('142%') posing as live smart contract telemetry.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Fetch live treasury reserves and policy UTXOs by querying the Cardano treasury contract script address via Blockfrost or Lucid.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "Inescapable login loop due to broken logout logic: The Logout button (lines 745-763) clears local storage but does NOT call disconnectWallet() from usePhase5Wallet(). Since walletConnected remains true in context, the auto-login useEffect (lines 265-270) immediately fires on the next tick and logs the user right back in.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Call disconnectWallet() inside the Logout handler before resetting local component state.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "Unsafe file uploads: Claim submission (lines 1844-1852) accepts arbitrary file uploads without MIME type verification, file size limits, or backend scanning, storing raw File objects directly in client component state.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Validate file MIME types (e.g. PDF/JPEG only), enforce file size constraints (e.g. max 5MB), and upload files securely to IPFS or secure backend storage.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Disconnected Oracle module: useOracle is imported (line 20), but only its health check is used. The core executeOracle method is completely bypassed; claim submissions never invoke the Phase 6 Sentinel Swarm backend.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Integrate executeOracle into the claim submission flow (line 1883) to fetch real weather data and signed oracle payloads before approving payouts.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Fraudulent network status and audit claims: Line 1566 displays 'MAINNET: EPOCH 482' in the footer despite running on Preprod testnet. Lines 2021-2022 claim 'Smart Contract: 0xHYPERION...protocol' (using an Ethereum 0x prefix instead of Cardano bech32) and 'Audit: Certik Verified' (fictitious certification).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Display the actual network and epoch fetched from Blockfrost, use valid Cardano script addresses, and remove unverified audit claims.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unreachable 'SIMULATOR' view: Lines 977-1058 contain ~80 lines of AI Agent Monitoring UI guarded by view === 'SIMULATOR', but 'SIMULATOR' is omitted from the navigation tabs (lines 776-782), making the entire view inaccessible from the UI.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Add 'SIMULATOR' to the navigation items array or merge the agent monitoring view into the STATUS tab.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Dead components and unused helper functions: AgentCard component (lines 168-199), validatePolicyApplication (lines 458-495), connectWallet (lines 497-529), and initAgents (lines 531-541) are defined in HyperionMain.tsx but never rendered or called anywhere.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Delete unused functions (validatePolicyApplication, connectWallet, initAgents) and dead component AgentCard.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Extensive unused imports and state variables: Recharts imports (AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine on line 4), 13 unused Lucide icons (Terminal, Globe, ShoppingCart, PlayCircle, Landmark, Bell, LockOpen, Zap, Receipt, MessageSquare, Briefcase, ArrowUpRight, Menu), and unused state variables (uploadedDocs, walletName, agents, chartData, consensus, STORAGE_KEY, ADA_PRICE, ActiveConfig, riskLevel, riskColor, labPolicyType).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/HyperionMain.tsx",
+          "fix": "Clean up all unused imports, constants, and state declarations.",
+          "severity": "LOW"
+        }
+      ],
+      "group": "frontend_core",
+      "summary": "The frontend_core group presents a polished UI but is fundamentally disconnected from the underlying Cardano smart contracts and oracle swarm backend. Critical platform mechanisms\u2014policy purchases, premium collections, and claim payouts\u2014are simulated entirely in client React state without on-chain transactions. Claim decisions and sensor readings are generated using Math.random() rather than calling the Phase 6 Sentinel Swarm oracle. Furthermore, a live Blockfrost API key is exposed in .env.example, logout is broken due to wallet auto-login loops, package.json scripts point to non-existent directories, and extensive dead code/unused dependencies (@meshsdk, recharts, dead components, unreachable views) inflate the codebase."
+    },
+    {
+      "critical_defects": [
+        {
+          "category": "security",
+          "description": "Hardcoded Preprod Blockfrost API key ('preprodbcpV680ZAfVbVXQn2fvz5kLeJJQOOhK9') used as fallback in source code and exported directly via 'export { blockfrostApiKey }'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/blockchain.ts",
+          "fix": "Remove hardcoded API key fallback and export. Require NEXT_PUBLIC_BLOCKFROST_API_KEY from environment variables and fail securely if missing.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "broken_import",
+          "description": "Calls 'blockchainProvider.fetchAddressTransactions(address)' which does not exist on Mesh SDK's BlockfrostProvider (implements IFetcher), causing a TypeError at runtime.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/blockchain.ts",
+          "fix": "Replace with direct Blockfrost REST API call or Blockfrost SDK call (/addresses/{address}/transactions) to fetch transaction history.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Hardcoded placeholder script address ('addr_test1...') and truncated invalid policy IDs ('1234abcd...', '5678efgh...', '9012ijkl...') used as fallback constants.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/blockchain.ts",
+          "fix": "Require valid 56-character hex policy IDs and valid Bech32 script addresses from environment configuration; throw a configuration error if absent.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "'fetchProtocolStats' fabricates fake protocol statistics: reserves as 70% of TVL, liquidity as 30% of TVL, and collateralization ratio hardcoded to 142%.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/blockchain.ts",
+          "fix": "Query on-chain smart contract state and actual treasury vault UTxOs to compute verified financial metrics.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "missing_impl",
+          "description": "All query functions catch exceptions and silently return 0 or empty arrays, masking network, RPC, and authentication errors from caller hooks and UI.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/blockchain.ts",
+          "fix": "Propagate errors or return a discriminated union { data, error } so consumers can display accurate error states.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "'hasPolicyNFT' is defined and exported but never used anywhere in the application.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/blockchain.ts",
+          "fix": "Remove unused function or consolidate with policy NFT verification in nft.ts.",
+          "severity": "LOW"
+        },
+        {
+          "category": "security",
+          "description": "'submitTransaction' sends hex string CBOR directly with 'Content-Type: application/cbor' without converting hex to a binary buffer (Buffer/Uint8Array), causing Blockfrost to reject with 400 Bad Request.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/cardanoClient.ts",
+          "fix": "Convert hex string to binary buffer (Buffer.from(txCbor, 'hex')) before passing as request body to fetch.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "'getPhase5CardanoClient' throws an unhandled error immediately if NEXT_PUBLIC_BLOCKFROST_API_KEY is not defined, crashing any component accessing phase5CardanoClient.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/cardanoClient.ts",
+          "fix": "Fall back to config.blockfrostApiKey or handle missing key gracefully with error states rather than uncaught constructor throws.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "N+1 HTTP query storm in 'getTransactions': maps over all transaction hashes and issues parallel /txs/{tx_hash} requests via Promise.all, quickly exceeding Blockfrost rate limits (429 Too Many Requests).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/cardanoClient.ts",
+          "fix": "Batch or paginate transaction detail queries, or query Blockfrost with a concurrency limiter and rate-limit backoff.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Completely disconnected from central config.ts; ignores localStorage fallback and NEXT_PUBLIC_BLOCKFROST_KEY, creating conflicting Blockfrost configurations.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/cardanoClient.ts",
+          "fix": "Import and use central configuration from config.ts instead of reading process.env directly.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "Redundant HTTP client where getTransactions, getUTxOs, getProtocolParameters, getLatestBlock, and submitTransaction are never referenced anywhere in the app.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/cardanoClient.ts",
+          "fix": "Consolidate Cardano client logic into a single provider and delete redundant orphaned functions.",
+          "severity": "LOW"
+        },
+        {
+          "category": "security",
+          "description": "API key is retrieved from unencrypted localStorage ('hyperion-blockfrost-key'), making Blockfrost credentials vulnerable to extraction via XSS.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/config.ts",
+          "fix": "Use secure server-side API proxy routes to interact with Blockfrost rather than storing API keys in client-side localStorage.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Contract addresses, oracle script hashes, oracle UTxO references, and policy IDs default to empty placeholder strings (''), breaking all contract interactions when unset.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/config.ts",
+          "fix": "Add validation at application startup that checks required environment variables and surfaces clear configuration errors.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "'oraclePollInterval' is parsed from environment variable as integer (default '30'); if passed to setInterval it executes every 30 milliseconds (33 req/sec) instead of 30 seconds.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/config.ts",
+          "fix": "Normalize time intervals into milliseconds (e.g. parseInt(...) * 1000) or clearly document and export as oraclePollIntervalMs.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Config properties insuranceAddress, oracleScriptHash, enableTestnetFaucet, and enablePhase2Treasury are never referenced outside config.ts.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/config.ts",
+          "fix": "Remove obsolete configuration entries or wire them to corresponding contract modules.",
+          "severity": "LOW"
+        },
+        {
+          "category": "security",
+          "description": "'triggerOracle' sends unauthenticated POST requests with client-supplied wind_speed, allowing arbitrary clients to trigger fake weather events and payout conditions.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/oracle.ts",
+          "fix": "Require admin authentication, Ed25519 oracle signature verification, and validate data on backend before accepting trigger events.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "'buildOraclePayoutData' claims to build treasury payout transaction data but is an empty stub that merely copies inputs to an object without building or validating transactions.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/oracle.ts",
+          "fix": "Implement actual Plutus transaction builder integrating with Lucid or PyCardano, or remove this misleading stub.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Calls /api/v1/oracle/... REST endpoints which do not match the Phase 6 backend (/oracle/run) or the Next.js API route (/api/oracle). Also uses wind_speed in m/s, conflicting with use-oracle.ts (m/s * 100).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/oracle.ts",
+          "fix": "Align oracle endpoints and measurement units across frontend hooks, backend routes, and smart contracts.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Functions startMonitoring, stopMonitoring, triggerOracle, and buildOraclePayoutData are never imported or called anywhere in the frontend.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/oracle.ts",
+          "fix": "Remove unused dead functions or integrate them into policy monitoring workflows.",
+          "severity": "LOW"
+        },
+        {
+          "category": "security",
+          "description": "'buildPayoutTx' spends from a script address (collectFrom) but fails to attach the Plutus validator script via attachSpendingValidator(...), causing Cardano nodes to reject the transaction.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/treasury.ts",
+          "fix": "Load compiled treasury.ak Plutus spending validator bytecode and attach it to the transaction builder with attachSpendingValidator.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "integration",
+          "description": "Violates smart contract specification: treasury.ak (payout_to_nft_holder) requires the payout transaction output to return the CIP-68 policy NFT to the beneficiary. buildPayoutTx pays lovelace but omits the policy NFT, causing validator rejection.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/treasury.ts",
+          "fix": "Include the policy NFT asset in the payout output to the beneficiary address alongside the ADA payout.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "Hardcoded dummy script address 'addr_test1...' used as fallback, which causes Lucid address parsing to fail immediately.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/treasury.ts",
+          "fix": "Validate that TREASURY_SCRIPT_ADDRESS is a valid Bech32 address before attempting to query UTxOs.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "'oracleUtxoRef.split('#')' crashes with unhandled NaN if oracleUtxoRef is empty or malformed.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/treasury.ts",
+          "fix": "Validate oracleUtxoRef format (txHash#index) with regex before splitting and parsing output index.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unused imports Blockfrost, Datum, and toUnit from 'lucid-cardano'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/treasury.ts",
+          "fix": "Remove unused imports from the import statement.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "The entire wallet.ts file is 100% dead code; none of its functions, types, or constants are imported or used anywhere in the codebase.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/wallet.ts",
+          "fix": "Delete wallet.ts or merge relevant utility functions into WalletProvider.tsx / utils.ts.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "'adaToLovelace' uses JavaScript floating-point Math.floor(ada * 1_000_000), causing IEEE 754 precision loss and integer overflow on financial amounts.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/wallet.ts",
+          "fix": "Use BigInt arithmetic (BigInt(Math.round(ada * 1e6)) or string-based decimal parsing) for financial crypto computations.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "'isValidCardanoAddress' regex /^(addr1|addr_test1)[a-z0-9]+$/i allows invalid uppercase/mixed-case Bech32 characters and ignores checksums, length, and stake addresses.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/wallet.ts",
+          "fix": "Use standard Bech32 decoding / cardano-serialization-lib address validation.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "Gemini AI report generation endpoints (/api/v1/forensics/stream, /api/v1/forensics/generate) lack authentication and authorization tokens, permitting unauthenticated abuse and LLM quota exhaustion.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/forensicsClient.ts",
+          "fix": "Add JWT or API key authentication headers to all requests sent to the forensics backend.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Bypasses config.ts and NEXT_PUBLIC_API_URL, reading from BACKEND_URL/NEXT_PUBLIC_BACKEND_URL. Endpoint path /api/v1/forensics/stream mismatches Phase 7 backend route /forensics/stream.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/forensicsClient.ts",
+          "fix": "Unify backend URL configuration with config.apiUrl and align route paths with FastAPI router prefixes.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "missing_impl",
+          "description": "SSE streaming parser naively splits data on 'data: ' and fails on multi-line text payloads or structured JSON SSE events.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/forensicsClient.ts",
+          "fix": "Implement a standard EventSource or robust SSE parser that handles event types, multi-line data buffers, and JSON parsing.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unused import ForensicStreamEvent from './types/oracle', and unused functions generateStaticReport and checkBackendHealth.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/forensicsClient.ts",
+          "fix": "Remove unused import and unreferenced functions.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "'use client' directive placed on line 10 in a pure library module (nft.ts).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/nft.ts",
+          "fix": "Remove 'use client' directive from library module.",
+          "severity": "LOW"
+        },
+        {
+          "category": "missing_impl",
+          "description": "'prepareMintNFT' is an empty stub with TODO comments that logs and returns null instead of minting NFTs.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/nft.ts",
+          "fix": "Implement CIP-68 policy NFT minting logic using Lucid or cardano-serialization-lib, or remove the placeholder stub.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "'fetchWalletNFTs' filters assets by 'asset.unit !== lovelace', incorrectly classifying all fungible native tokens (e.g. USDM, INDY) as NFTs.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/nft.ts",
+          "fix": "Check asset quantity === '1' and CIP-25 / CIP-68 metadata structure to identify genuine NFTs.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Severe N+1 query fan-out in fetchWalletNFTs: executes parallel Blockfrost /assets/{unit} requests for every asset via Promise.all, quickly hitting 429 rate limits.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/nft.ts",
+          "fix": "Implement request batching, client-side caching, and concurrency limiting for Blockfrost asset queries.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "Hardcoded public IPFS gateway 'https://ipfs.io/ipfs/' lacks rate limit protection, availability SLAs, and content integrity verification.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/nft.ts",
+          "fix": "Use a dedicated authenticated IPFS gateway (e.g. Pinata, Blockfrost IPFS) configured via environment variables.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "Functions fetchNFTsByPolicy, fetchNFTMetadata, prepareMintNFT, and export nftUtils are never used anywhere in the codebase.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/lib/nft.ts",
+          "fix": "Remove unused functions and dead export objects.",
+          "severity": "LOW"
+        },
+        {
+          "category": "mock_data",
+          "description": "'useProtocolStats' presents hardcoded estimates from blockchain.ts (70% reserves, 30% liquidity, 142% collateralization) as live on-chain data.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-blockchain.ts",
+          "fix": "Replace mock ratios with actual smart contract and treasury state queries.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Silently masks all API errors because blockchain.ts swallows errors; hook sets error to null and presents 0 ADA as real balance without alerting user to failed API calls.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-blockchain.ts",
+          "fix": "Capture and surface underlying error states from blockchain queries into the hook's error state.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Silently returns 0/empty data without warning when config.enableBlockchainIntegration is false (the default).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-blockchain.ts",
+          "fix": "Set descriptive error or warning state when blockchain integration is disabled by feature flag.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "Hooks useWalletBalance, useWalletAssets, and useUserPolicies are never imported or used by any component in the application.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-blockchain.ts",
+          "fix": "Remove unused hooks or connect them to wallet views.",
+          "severity": "LOW"
+        },
+        {
+          "category": "mock_data",
+          "description": "Docstring contains fictitious Lucid transaction code pretending to demonstrate claim submission. Line 208 hardcodes fake offline status object { status: 'offline', phase: 6, ... }.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-oracle.ts",
+          "fix": "Replace fake docstrings with accurate transaction submission code and use proper typed error states.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "Hardcodes relative fetch('/api/oracle') which proxies to http://localhost:8000/oracle/run, bypassing central config.apiUrl and failing in production deployments.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-oracle.ts",
+          "fix": "Use config.apiUrl or configure Next.js API route to read backend URL from environment variables.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Interface mismatch: defines wind_speed as m/s * 100 and measurement_time in POSIX milliseconds, conflicting with oracle.ts and forensicsClient.ts (m/s float and seconds).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-oracle.ts",
+          "fix": "Standardize oracle data interfaces across frontend and backend modules to use consistent units.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Core oracle execution function 'executeOracle', along with lastResult, lastError, and reset are never imported or called by any frontend component (only checkHealth is used).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-oracle.ts",
+          "fix": "Connect executeOracle to policy claim verification UI or remove dead execution logic.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "mock_data",
+          "description": "In payout(): sets operation.amount to total UTxO lovelace (treasuryUtxo.assets.lovelace) rather than parsing the actual payoutAmount from the Treasury datum.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-treasury.ts",
+          "fix": "Extract and parse the exact payoutAmount from the on-chain TreasuryDatum.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "Directly mutates operation object properties (operation.txHash, operation.status) in place before calling setOperations, introducing race conditions and state inconsistencies.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-treasury.ts",
+          "fix": "Treat state objects as immutable: return updated object copies {...op, txHash, status} when updating operations state.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Requires lucid: Lucid to be passed manually into every function call (deposit, payout, fetchTVL, etc.) rather than integrating seamlessly with WalletProvider context.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-treasury.ts",
+          "fix": "Obtain Lucid instance directly from useWallet() / Phase5WalletContext inside the hook.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unused import TreasuryDatum from '@/lib/treasury', and unused functions deposit, payout, and hasFunds (only fetchTVL and fetchDeposits are consumed).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/hooks/use-treasury.ts",
+          "fix": "Remove unused import and wire up deposit and payout to policy creation and claim trigger UI.",
+          "severity": "LOW"
+        }
+      ],
+      "group": "frontend_libs_hooks",
+      "summary": "Comprehensive audit of 11 frontend library and hook files revealed 47 critical, high, and medium defects across all six evaluation dimensions. Key findings include: (1) Multiple critical security vulnerabilities, including exposed Blockfrost API keys in source code (blockchain.ts), unencrypted localStorage key storage (config.ts), unauthenticated oracle execution and AI generation endpoints, and invalid script spending transactions built without compiled Plutus validators (treasury.ts); (2) Smart contract integration violations where buildPayoutTx fails to return the required CIP-68 policy NFT to the beneficiary as enforced by treasury.ak; (3) Pervasive mock and placeholder data posing as live blockchain metrics (fake 70/30 reserve ratios, 142% collateralization, 'addr_test1...' addresses, truncated policy IDs); (4) Architectural fragmentation featuring four conflicting Blockfrost client implementations and disconnected configuration variables; (5) Severe N+1 query storms in cardanoClient.ts and nft.ts that exhaust API rate limits; and (6) Extensive dead code including an entirely unused module (wallet.ts), orphaned hooks (useWalletBalance, useWalletAssets, useUserPolicies), and unreferenced core functions (executeOracle, deposit, payout)."
+    },
+    {
+      "critical_defects": [
+        {
+          "category": "dead_code",
+          "description": "The manualRefresh state variable is declared and set on click, but is never read or used for reactive wallet detection; the component instead falls back to a hard window.location.reload().",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/WalletConnect.tsx",
+          "fix": "Remove the unused manualRefresh state or implement stateful wallet re-detection logic instead of reloading the entire browser window.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "Unchecked type assertion 'connectWallet(name as any)' bypasses TypeScript safety, and failure recovery relies on window.location.reload(), wiping volatile app state.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/WalletConnect.tsx",
+          "fix": "Type 'name' properly against Phase5SupportedWallet and handle connection retry states gracefully in React state.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Entire component is an unimplemented placeholder stub ('Will be implemented with @meshsdk/react'). It contains no Cardano wallet connection logic, no state, and no CIP-30 integration.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/ConnectWallet.tsx",
+          "fix": "Implement wallet connection using Mesh SDK (@meshsdk/react) or consolidate with WalletConnect.tsx.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "ConnectWallet.tsx is completely orphaned and never imported or rendered anywhere in the application.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/ConnectWallet.tsx",
+          "fix": "Delete ConnectWallet.tsx to remove duplicate dead code.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Phase5SidebarWalletPanel and Phase5WalletSelectionModal are never imported or rendered in any page or layout.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/SidebarWalletPanel.tsx",
+          "fix": "Integrate Phase5SidebarWalletPanel into the app sidebar layout or delete if superseded.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Phase5WalletSelectionModal catches connection exceptions with console.error but never sets or renders error feedback in the modal UI, leaving the user with an unresponsive dialog upon failure.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/SidebarWalletPanel.tsx",
+          "fix": "Add error state and user-visible error messaging to Phase5WalletSelectionModal.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "WalletDebug polls window.cardano every 2000ms and dumps wallet extension metadata to the viewport. It is mounted unconditionally in production HyperionMain.tsx without an environment flag guard.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/WalletDebug.tsx",
+          "fix": "Guard WalletDebug with process.env.NODE_ENV === 'development' or remove it from HyperionMain.tsx.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "TreasuryDashboard is never imported or rendered anywhere in the application.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/TreasuryDashboard.tsx",
+          "fix": "Mount TreasuryDashboard in an admin or protocol dashboard route.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Infinite skeleton loading lockup when wallet is disconnected: loading state initializes to true, and useEffect returns early when !lucid without setting loading to false, causing perpetual skeleton loading without connect prompt.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/TreasuryDashboard.tsx",
+          "fix": "Ensure setLoading(false) is called when !lucid, and render a 'Connect wallet to view treasury' prompt.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Disconnected operations state: useTreasury stores operations only in local React state without blockchain or indexer persistence; because TreasuryDashboard never initiates transactions itself, operations is always empty ([]), leaving Total Deposits and Total Payouts stuck at 0.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/TreasuryDashboard.tsx",
+          "fix": "Query historical treasury transactions from Blockfrost or a Cardano indexer in useTreasury.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "BlockchainTreasuryDashboard is an orphaned example component that is never imported or mounted in any route.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/BlockchainTreasuryDashboard.tsx",
+          "fix": "Mount the component in an active dashboard view or merge its blockchain hooks into TreasuryDashboard.tsx.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Fabricated metrics posing as live blockchain data: The component claims to display 'Live Treasury Data via Blockfrost', but fetchProtocolStats returns hardcoded numbers (collateralizationRatio: 142, policyReserves: tvl * 0.7, availableLiquidity: tvl * 0.3) and queries a dummy treasury address 'addr_test1...'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/BlockchainTreasuryDashboard.tsx",
+          "fix": "Calculate actual reserves, liquidity, and collateralization from on-chain validator UTxOs and datums via Blockfrost/Lucid.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Hardcoded Blockfrost API key ('preprodbcpV680ZAfVbVXQn2fvz5kLeJJQOOhK9') in client-side lib/blockchain.ts is bundled into client JS, exposing project credentials.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/BlockchainTreasuryDashboard.tsx",
+          "fix": "Remove hardcoded fallback API key; proxy all Blockfrost requests through secure server-side API routes using environment variables.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Dynamic Tailwind CSS class string interpolation (e.g. from-${item.color}-500/20, text-${item.color}-400) is purged by the Tailwind compiler during build, breaking icon and background styles in production. Also, stats.lastUpdated defaults to '' causing 'Invalid Date' output.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/BlockchainTreasuryDashboard.tsx",
+          "fix": "Use a static lookup object for Tailwind class names and validate stats.lastUpdated before date formatting.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "OracleStatusWidget and OracleBadge are completely unreferenced and never imported in any page or component.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/OracleStatus.tsx",
+          "fix": "Mount OracleBadge in the app header/navbar and OracleStatusWidget in the protocol status view.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unused import 'Eye' from 'lucide-react'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/OracleStatus.tsx",
+          "fix": "Remove unused import 'Eye'.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "Unsafe nested property access: accessing oracleStatus.features.ed25519_signing, realtime_monitoring, and pycardano_integration throws an unhandled TypeError if the backend health response lacks the features object.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/OracleStatus.tsx",
+          "fix": "Use optional chaining (e.g. oracleStatus?.features?.ed25519_signing) and fallback displays.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "mock_data",
+          "description": "Fake transaction hash status: Terminal appends hardcoded text '>>> Blockchain transaction hash: [pending on-chain verification]' upon streaming completion with no actual Cardano transaction submitted or verified. In demo page, it runs on mock payload with fake signature 'a1b2c3d4e5f6...'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/ForensicTerminal.tsx",
+          "fix": "Connect ForensicTerminal to genuine Cardano on-chain payout transaction hashes and verify oracle Ed25519 signatures.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "Synchronous blocking window alert() calls are used for clipboard confirmation, freezing UI interaction. Export handler writes unsanitized oraclePayload.policy_id directly into downloadable filename.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/ForensicTerminal.tsx",
+          "fix": "Replace alert() with toast notifications and sanitize policyId in generated download filenames.",
+          "severity": "LOW"
+        },
+        {
+          "category": "security",
+          "description": "Complete authentication bypass: 'Demo Mode' (onDemoLogin) enters the protocol with no cryptographic credentials, signature challenge, or JWT, granting access to a simulated 2,500 ADA balance. Wallet connection also accepts public address without verifying ownership via CIP-30 signData.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/LoginPage.tsx",
+          "fix": "Implement CIP-30 cryptographic challenge-response authentication (signData), and restrict demo mode to client-side read-only mocking.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "dead_code",
+          "description": "Redundant ternary condition on line 93: selectedMode === 'demo' ? 'text-white' : 'text-white' has identical branches.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/LoginPage.tsx",
+          "fix": "Replace redundant ternary with a static 'text-white' class.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "Phase5CompactOperatorBadge and phase5IdentityUtils are unused exports. Phase5OperatorBadge is only imported by SidebarWalletPanel.tsx, which is itself dead code.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/OperatorBadge.tsx",
+          "fix": "Integrate OperatorBadge into the main active header/wallet panel or eliminate unused exports.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Fake 'Operator ID' generation: phase5GenerateOperatorId fabricates a pseudo-identity HYP-XXXX-XXXX using a non-cryptographic 32-bit hash instead of real Cardano stake credentials. Also, a static green online status indicator is rendered unconditionally without checking node health.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/OperatorBadge.tsx",
+          "fix": "Derive operator identity from real stake credential hashes or CIP-68 metadata, and link status dot to node health checks.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "phase5SimpleHash hex formatting bug: Math.abs(hash).toString(16) can return fewer than 8 hex characters, causing part2 = hex.slice(4, 8) to return an empty string (e.g. HYP-1A2B-) and parseInt(hash.slice(0, 3), 16) to evaluate to NaN. Also renders infinite skeleton animation if stakeAddress is null, ignoring walletAddress.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/OperatorBadge.tsx",
+          "fix": "Zero-pad hex output with padStart(8, '0') and fall back to walletAddress if stakeAddress is null.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Hardcoded Mainnet explorer URL breaks testnet links: getExplorerUrl hardcodes 'https://cardanoscan.io'. Hyperion runs on preprod, so all token, policy, and transaction links return 404 on mainnet Cardanoscan.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/NFTCard.tsx",
+          "fix": "Dynamically set Cardanoscan base URL using config.cardanoNetwork ('https://preprod.cardanoscan.io' on testnet).",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "If nft.initialMintTxHash is missing or empty, clicking 'Mint TX' opens broken URL 'https://cardanoscan.io/transaction/'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/NFTCard.tsx",
+          "fix": "Conditionally render the 'Mint TX' link only when initialMintTxHash is non-empty.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "onClick prop is defined in NFTCardProps and received as a prop, but is never wired to any DOM element or handler.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/NFTCard.tsx",
+          "fix": "Wire onClick to the card wrapper or remove it from NFTCardProps.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "NFTGallery is never imported or rendered in any route or component in the application. Also has an unused import 'ExternalLink' from 'lucide-react'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/NFTGallery.tsx",
+          "fix": "Integrate NFTGallery into policyholder dashboard and remove unused import 'ExternalLink'.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Unthrottled parallel Blockfrost requests: fetchWalletNFTs in lib/nft.ts fires Promise.all across all wallet assets without batching or rate limiting, triggering HTTP 429 errors from Blockfrost and failing the gallery load.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/NFTGallery.tsx",
+          "fix": "Implement request batching, client caching, and concurrency limiting for Blockfrost asset calls.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "MemeMarketplace is an orphaned component never imported or mounted in the application, and is out of scope for a parametric insurance protocol. Also imports unused 'TrendingDown' and 'ExternalLink'.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/MemeMarketplace.tsx",
+          "fix": "Remove MemeMarketplace from the codebase or move it to a separate prototype package.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Massive hardcoded fake market data: CARDANO_MEME_COINS hardcodes prices, 24h changes, market caps, 24h volumes, holder counts, and policy IDs for 8 tokens ($SNEK, $HOSKY, $SUNDAE, $ADDY, etc.), calculating fake aggregate market stats.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/MemeMarketplace.tsx",
+          "fix": "Connect to real Cardano DEX APIs (Minswap/DexHunter) or delete the mock token data.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Fake 'Buy' transaction implementation: handleBuy only increments a local React in-memory state dictionary (portfolio); no funds are transferred, no DEX swap is performed, and no Cardano transaction is signed or broadcast.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/src/components/MemeMarketplace.tsx",
+          "fix": "Integrate actual DEX smart contract swap transactions via Lucid/Mesh SDK or remove the mock buy functionality.",
+          "severity": "HIGH"
+        }
+      ],
+      "group": "frontend_components",
+      "summary": "The frontend_components group suffers from severe architectural fragmentation, widespread dead code, unauthenticated access paths, and pervasive fake/mock data posing as production functionality. Out of the 13 audited components, 8 (ConnectWallet, SidebarWalletPanel, TreasuryDashboard, BlockchainTreasuryDashboard, OracleStatus, OperatorBadge, NFTGallery, MemeMarketplace) are completely orphaned and never mounted in any active page or route. Critical security flaws include an unauthenticated 'Demo Mode' that bypasses authentication, wallet connections lacking CIP-30 cryptographic proof of key ownership, and exposed Blockfrost API keys in client bundles. Multiple components pose fake data as real-time blockchain stats: BlockchainTreasuryDashboard hardcodes collateralization (142%) and reserves ratios against dummy contract addresses, ForensicTerminal fakes on-chain transaction verification, OperatorBadge synthesizes fake HYP-XXXX IDs via non-cryptographic math hashes with slice truncation bugs, and MemeMarketplace simulates fake DEX trading and static coin metrics entirely in-memory. Finally, NFTCard and NFTGallery are hardcoded to mainnet explorers despite preprod network config, and trigger unthrottled Blockfrost API requests that cause HTTP 429 failures."
+    },
+    {
+      "critical_defects": [
+        {
+          "category": "broken_import",
+          "description": "Dependency declaration specifies aiken-lang/stdlib = '2.1.0' (Aiken v1.1+ stdlib), but validator code in the project uses Aiken v1.0 import paths (e.g. aiken/transaction, aiken/list), undefined root modules (use aiken), and incompatible function signatures, preventing the package from compiling.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/aiken.toml",
+          "fix": "Standardize on a single supported Aiken version and stdlib (e.g., stdlib 2.1.0 with cardano/transaction and aiken/collection/list) and update all validator import statements and function signatures accordingly.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "broken_import",
+          "description": "Illegal validator import 'use hyperion/contracts/validators/phase3_oracle.{...}'. In Aiken, validator modules inside validators/ cannot be imported by other validators or modules; only modules in lib/ are importable. Additionally uses legacy Aiken v1.0 import paths (aiken/transaction, aiken/list) incompatible with stdlib 2.1.0.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/insurance.ak",
+          "fix": "Move shared types (Phase3OracleRedeemer) and helper functions into contracts/lib/ (e.g., contracts/lib/phase3_types.ak) and update insurance.ak to import from lib/. Update import paths to cardano/transaction and aiken/collection/list.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Authentication bypass in CancelPolicy. The helper function verify_owner_signature(_ctx, _owner) is an unimplemented placeholder that unconditionally returns True. In CancelPolicy, '!policy.is_active || verify_owner_signature(ctx, policy.owner)' evaluates to True for any caller, allowing unauthorized third parties to cancel active policies.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/insurance.ak",
+          "fix": "Implement cryptographic signature verification checking that the transaction is signed by the policy owner: list.has(ctx.transaction.extra_signatories, policy.owner).",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Arbitrary fund drainage in TriggerPayout. The validator returns True upon checking the oracle trigger condition without inspecting transaction outputs. It never verifies that the payout amount is actually transferred to policy.owner, allowing an attacker to spend the policy UTxO and redirect all funds to their own address.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/insurance.ak",
+          "fix": "Inspect ctx.transaction.outputs to verify that an output exists paying at least policy.coverage_amount to policy.owner.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Insecure CreatePolicy spend path. In Cardano, spend validators validate spending an existing UTxO. The CreatePolicy branch checks only parameter validity (premium_paid > 0, etc.) without verifying creation authorization or value inputs, allowing attackers to spend existing policy UTxOs under the CreatePolicy action.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/insurance.ak",
+          "fix": "Enforce policy creation rules through a minting policy or parameterized initialization rather than a spend branch, or restrict CreatePolicy spending to authorized administrative/owner signatories.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Placeholder expiry logic in verify_expiry hardcodes 'let current_slot = 0' and tests 'current_slot >= expiry_slot'. For any positive expiry_slot, 0 >= expiry_slot always evaluates to False, permanently preventing expired policies from being processed via ExpirePolicy.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/insurance.ak",
+          "fix": "Extract the transaction's validity range from ctx.transaction.validity_range and ensure its lower bound is greater than or equal to expiry_slot.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Function calculate_payout(coverage: Int, wind_speed: Int, threshold: Int) -> Int (lines 113-126) is defined but never called in any validator branch and not exported.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/insurance.ak",
+          "fix": "Either integrate calculate_payout into the TriggerPayout payout calculation and output verification, or remove the dead function.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "Broken imports and invalid builtin calls. Line 11 executes 'use aiken' (aiken is not an importable module). Lines 47-49 call 'aiken.serialise_data', and line 130 calls 'aiken.verify_ed25519_signature', neither of which exists in the Aiken stdlib. Also matches credential on Script(hash) instead of ScriptCredential(hash), and passes String literals to bytearray.concat, causing type mismatch errors.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/phase3_oracle.ak",
+          "fix": "Import builtin from aiken/builtin or cardano/crypto, use builtin.serialise_data and builtin.verify_ed25519_signature, import ScriptCredential from cardano/address, and use bytearray literals (@'...' or bytearray.from_string) instead of string literals.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Oracle continuation UTxO value drainage. In phase3_verify_continuation, the validator verifies that the continuing output has an updated nonce and matching datum fields, but never checks continuing.value. An attacker can spend the oracle UTxO and drain its ADA reserves into change outputs.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/phase3_oracle.ak",
+          "fix": "Enforce that the continuing output maintains at least the same asset value as the input oracle UTxO being transitioned.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Duplicated types and unused exports: phase3_oracle.ak duplicates Phase3OracleDatum and Phase3OracleRedeemer rather than importing them from contracts/lib/phase3_types.ak. In addition, phase3_get_timestamp and phase3_extract_datum are exported but never used.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/phase3_oracle.ak",
+          "fix": "Import shared datum and redeemer types from contracts/lib/phase3_types.ak and remove unused exported helper functions.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "Missing imports and undefined variables. OutputReference and ScriptContext are used as parameter types in spend() but never imported from cardano/transaction. In validate_payout(), line 107 attempts to access ctx.purpose, but ctx is not a parameter of validate_payout(). Lines 194, 225, 233, and 249 invoke value.quantity_of and value.tokens, but value was never imported as a module.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Import OutputReference and ScriptContext from cardano/transaction. Pass ctx as a parameter into validate_payout(). Import cardano/assets and call assets.quantity_of and assets.tokens.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "Hardcoded fake oracle script hash: 'const oracle_script_hash: ByteArray = #\\\"0000000000000000000000000000000000000000000000000000000000000000\\\"' posing as production oracle verification. Any transaction referencing real oracle UTxOs will fail validation.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Parameterize the treasury validator with the actual compiled Phase 3 oracle script hash or pass it via parameterized validator compilation.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "Critical payout authorization backdoor in payout_to_nft_holder (lines 228-237). If no output contains the policy NFT, the validator falls back to 'list.any(outputs, fn(output) { received >= amount })'. This allows any caller to drain payouts to an arbitrary wallet without holding the policy NFT.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Remove the testing fallback branch completely. Require that the payout amount is sent strictly to the verified address holding the policy CIP-68 user NFT.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Vault drainage via missing value conservation. Line 125 hardcodes 'let no_leakage: Bool = True // Simplified for Phase 2'. The validator never verifies that remaining vault funds return to the treasury script, allowing an attacker to drain the entire vault balance when executing a single payout.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Implement continuing output verification: verify that a continuing output exists locked at the treasury validator address containing vault_input.output.value minus payout_amount.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "integration",
+          "description": "Incompatible Oracle Datum schema with Phase 3 Oracle. treasury.ak expects reference inputs with inline datum OracleDatum { policy_id: ByteArray, trigger: Bool, timestamp: Int }, but phase3_oracle.ak produces Phase3OracleDatum { oracle_vk, threshold_wind_speed, max_age_ms, last_nonce, location_id }. The treasury validator can never validate an authentic Phase 3 oracle trigger.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Reconcile the oracle data contract between Phase 2 and Phase 3: update treasury.ak to inspect Phase3OracleDatum and Phase3OracleRedeemer, or update phase3_oracle.ak to produce an OracleDatum matching treasury expectations.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Unimplemented redeemer actions: CANCEL, REFUND, and UPDATE are described in documentation and types but fall through to '_ -> False' in the spend validator.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Implement handlers for refund and cancellation actions with proper signature and time-lock checks, or remove unused redeemer actions.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unused imports cardano/address.{Credential, Address, Blake2b_224, Hash} and use aiken in treasury.ak.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/validators/treasury.ak",
+          "fix": "Remove unused imported types and modules.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "Abandoned type library: None of the types defined in types.ak (OracleData, DataType, PolicyStatus, ProtocolConfig) are imported or used in insurance.ak, phase3_oracle.ak, treasury.ak, or any other contract in the repository. Validators define disparate ad-hoc types locally instead.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/lib/types.ak",
+          "fix": "Either unify all contract datum and redeemer models to import from contracts/lib/types.ak, or delete the dead file.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "Orphaned type definitions: phase3_types.ak defines Phase3OracleDatum and Phase3OracleRedeemer, but phase3_oracle.ak redefines them inline and no other validator imports this file.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/lib/phase3_types.ak",
+          "fix": "Import Phase3OracleDatum and Phase3OracleRedeemer from contracts/lib/phase3_types.ak across both phase3_oracle.ak and insurance.ak.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "Incompatible interface in OracleDatum: The OracleDatum schema in treasury_types.ak claims to match phase3_oracle.ak, but contains fields (policy_id, trigger, timestamp) completely absent from Phase3OracleDatum.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/contracts/lib/treasury_types.ak",
+          "fix": "Align the type definitions in treasury_types.ak with the actual Phase 3 Oracle datum specification.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Orphaned duplicate file located in workspace root outside any Aiken project structure (outside contracts/validators/). Aiken will not compile or test this file during builds. It diverges from contracts/validators/phase3_oracle.ak.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/phase3_oracle_validator_PRODUCTION.ak",
+          "fix": "Remove this duplicate root file and maintain the canonical validator inside contracts/validators/phase3_oracle.ak.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Commented off-chain mock client (lines 240-389) containing placeholder Blockfrost API keys ('YOUR_BLOCKFROST_KEY') and mock endpoints masquerading as a production-ready reference client.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/phase3_oracle_validator_PRODUCTION.ak",
+          "fix": "Extract off-chain integration logic into a dedicated Python service with proper environment variable configuration.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "Deceptive 'Zero-Knowledge' implementation posing as production ZK privacy. The file headers claim 'PRODUCTION READY | ZK-READY' and 'Zero-Knowledge Privacy', but validation is merely 'datum.expected_hash == redeemer.provided_hash'. Because expected_hash is stored in plaintext on-chain in the UTxO datum, any user can inspect the UTxO and copy the hash. It provides zero knowledge, zero privacy, and no proof of document possession.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/validators/proof_of_loss.ak",
+          "fix": "Integrate genuine zero-knowledge proof verification (e.g., Groth16/Plonky2 SNARK verification or Midnight sidechain attestation) or rebrand the contract as a simple public document hash commitment scheme.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Value drainage in phase9_proof_of_loss. phase9_check_owner_payment only verifies that the owner receives at least min_payout. It never validates continuing outputs or ensures that total outputs equal total inputs minus fees, allowing the submitter to steal all excess funds locked in the proof UTxO.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/validators/proof_of_loss.ak",
+          "fix": "Verify strict value conservation: ensure total lovelace in outputs matches the proof UTxO input value minus permitted fees.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "broken_import",
+          "description": "Unresolved identifier and compilation errors. Line 16 imports only {PolicyId} from aiken/transaction/value, but line 153 calls value.lovelace_of(output.value), which fails because value is not in scope. Line 106 attempts to pattern match Some(tx_upper_bound) on tx.validity_range.upper_bound.bound_type, which is of type IntervalBoundType (Finite/PositiveInfinity/NegativeInfinity), not Option. Line 76 uses _own_ref: Data, which is an invalid spend validator parameter.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/validators/proof_of_loss.ak",
+          "fix": "Import lovelace_of from aiken/transaction/value, match Finite(tx_upper_bound) on validity range bound type, and update spend parameter signature to valid Aiken syntax.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "dead_code",
+          "description": "Phase9ProofRedeemer.metadata_hash is never checked or validated. Exported functions phase9_compute_hash and phase9_verify_hash are never called in the validator.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/validators/proof_of_loss.ak",
+          "fix": "Validate metadata_hash if required for audit trail, or remove the unused field and helper functions.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "Invalid TOML format and broken Aiken configuration. Uses '[dependencies] aiken-lang/stdlib = \\\"1.9.0\\\"' instead of Aiken's required '[[dependencies]]' array format. Also contains non-standard tables '[package]', 'plutus = \\\"v2\\\"', and 'network = \\\"preview\\\"' that violate Aiken manifest schema.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/aiken.toml",
+          "fix": "Rewrite aiken.toml using the official Aiken format with [[dependencies]] name = 'aiken-lang/stdlib', version = '1.9.0', source = 'github'.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Repository and dependency fragmentation: locks stdlib = '1.9.0' in an isolated directory (app/phase9/) conflicting with contracts/aiken.toml which specifies stdlib = '2.1.0'. Isolated from the main contracts project.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/aiken.toml",
+          "fix": "Consolidate all smart contracts under the main contracts/ workspace and unify the Aiken stdlib version across all phases.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Placeholder repository URL: 'repository = \\\"https://github.com/hyperion-protocol/phase9\\\"' pointing to a non-existent GitHub repository.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/aiken.toml",
+          "fix": "Update the repository field to point to the actual Hyperion project repository.",
+          "severity": "LOW"
+        }
+      ],
+      "group": "contracts",
+      "summary": "The contracts group is severely compromised by critical security vulnerabilities, broken imports across all validators, fundamental architectural incompatibilities between phases, and mock/deceptive implementations posing as production features. \n\nKey Findings:\n1. Critical Security Vulnerabilities:\n- Authentication Bypass: CancelPolicy in insurance.ak uses a verify_owner_signature placeholder that unconditionally returns True, allowing anyone to cancel any active policy.\n- Payout Backdoor: treasury.ak contains a fallback in payout_to_nft_holder that allows anyone to claim payouts to an arbitrary address without holding the policy NFT.\n- Vault Drainage: Both treasury.ak and proof_of_loss.ak lack value conservation checks (treasury.ak hardcodes 'let no_leakage: Bool = True'), allowing malicious actors to steal all remaining vault funds during a payout.\n- Unchecked Payout Destination: TriggerPayout in insurance.ak validates oracle conditions but never checks transaction outputs, allowing attackers to direct payouts to themselves.\n\n2. Broken Imports and Non-Compilable Code:\n- None of the validators compile under Aiken. insurance.ak attempts to import from validators/ (prohibited in Aiken); phase3_oracle.ak calls nonexistent modules ('use aiken', 'aiken.serialise_data', 'aiken.verify_ed25519_signature'); treasury.ak has missing imports (OutputReference, ScriptContext) and references undefined variables ('ctx' in validate_payout, unimported 'value' module); proof_of_loss.ak attempts to call unimported 'value.lovelace_of' and pattern matches Option on IntervalBoundType.\n- app/phase9/aiken.toml uses invalid TOML syntax for Aiken dependencies.\n\n3. Complete Inter-Phase Integration Breakdown:\n- treasury.ak expects reference inputs with inline datum OracleDatum { policy_id, trigger: Bool, timestamp }, while phase3_oracle.ak produces Phase3OracleDatum { oracle_vk, threshold_wind_speed, max_age_ms, last_nonce, location_id }. The two core contracts cannot interact.\n- treasury.ak hardcodes an all-zero mock oracle script hash (64 zeros).\n- Abandoned / orphaned type libraries: contracts/lib/types.ak and contracts/lib/phase3_types.ak are unused dead code, as validators duplicate disparate types locally.\n\n4. Deceptive / Fake Implementations:\n- proof_of_loss.ak claims 'PRODUCTION READY | ZK-READY' zero-knowledge privacy, but is merely a plaintext hash equality check against the public on-chain datum, providing zero privacy or proof of possession.\n- phase3_oracle_validator_PRODUCTION.ak is an orphaned duplicate in the workspace root with 150 lines of commented mock Python client code containing fake Blockfrost API keys."
+    },
+    {
+      "critical_defects": [
+        {
+          "category": "broken_import",
+          "description": "Unconditional import of 'cbor2' in phase3_oracle_client.py (line 8) and 'nacl.signing' (line 10) causes immediate ModuleNotFoundError on server boot when imported by app.main via app.api.oracle. Although listed in requirements.txt, cbor2 is not installed in the environment.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Wrap cbor2 and nacl imports in try-except with proper graceful degradation or ensure wheels are installed; decouple optional agent modules from FastAPI startup.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Open, unauthenticated cryptographic signing oracle endpoint POST /api/v1/oracle/sign (lines 234-290). Any unauthorized external caller can supply arbitrary policy_id, location_id, wind_speed, measurement_time, and nonce to obtain a valid Ed25519 signature from the backend oracle key, allowing malicious actors to forge parametric triggers and drain treasury vault funds.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/api/oracle.py",
+          "fix": "Enforce strict authentication/authorization (API key/mTLS/JWT) and restrict signing capabilities exclusively to validated, internally verified IoT/weather telemetry pipelines.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "Unauthenticated oracle initialization endpoint POST /api/v1/oracle/initialize allows arbitrary clients to pass raw private Ed25519 signing keys (oracle_sk) and Blockfrost project IDs over plain HTTP, mutating the global singleton client in memory.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/api/oracle.py",
+          "fix": "Remove key submission over HTTP. Load oracle private signing keys and Blockfrost credentials strictly from secure environment variables or a hardware security module (KMS/Vault) on startup.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "fetch_weather_data() produces hardcoded pseudo-random numbers (random.uniform(10.0, 30.0)) disguised as live sensor telemetry (lines 252-257). This mock weather feeds directly into monitor_weather_realtime() and can trigger genuine on-chain financial claims.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Integrate genuine weather API client (e.g. OpenWeatherMap, NOAA, WeatherAPI) using httpx with authenticated API keys, and fail explicitly if data is unavailable instead of generating random values.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "integration",
+          "description": "Invalid async await expressions on synchronous PyCardano attributes: line 215 executes 'current_slot = await self.context.last_block_slot' and line 304 executes 'oracle_utxos = await self.context.utxos(oracle_utxo_ref)'. In pycardano, BlockFrostChainContext is synchronous; last_block_slot is an int and utxos() returns a list. Calling await raises TypeError: object int/list can't be used in 'await' expression, crashing transaction builds.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Remove 'await' when accessing self.context.last_block_slot and self.context.utxos(), or wrap synchronous PyCardano calls in asyncio.to_thread().",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "broken_import",
+          "description": "requirements.txt lists pycardano, PyNaCl, and cbor2, but these packages are missing from the runtime environment. Furthermore, 'langchain-google-genai' referenced in risk_agent.py (line 7) is omitted entirely from requirements.txt.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/requirements.txt",
+          "fix": "Install missing dependencies and pin production dependencies with exact versions (hashes recommended); add langchain-google-genai if CrewAI agent is implemented.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "integration",
+          "description": "CORS_ORIGINS in .env.example ('http://localhost:3000,http://127.0.0.1:3000') is formatted as a comma-separated string, but config.py defines cors_origins as List[str]. In Pydantic Settings v2, parsing this unquoted string fails with JSONDecodeError / SettingsError during settings instantiation, crashing backend boot.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/core/config.py",
+          "fix": "Add a @field_validator('cors_origins', mode='before') in Settings to split comma-delimited strings into a list, or encode CORS_ORIGINS as a valid JSON array in .env.example.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Endpoint URL path mismatch between frontend and backend: main.py mounts forensics router with prefix '/api/v1/forensics' (giving /api/v1/forensics/stream and /api/v1/forensics/generate), but frontend client (lib/forensicsClient.ts) calls '/forensics/stream' and '/forensics/generate', resulting in 404 Not Found errors on all requests.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/main.py",
+          "fix": "Standardize endpoint routing: mount router at both '/forensics' and '/api/v1/forensics', or update frontend forensicsClient.ts to include the '/api/v1' prefix.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Timestamp unit incompatibility causes runtime crash: Phase 3 oracle contract and client use POSIX milliseconds (time.time() * 1000 ~ 1.7e12), whereas forensics.py and gemini_reporter.py assume seconds. In gemini_reporter.py line 198, datetime.fromtimestamp(1700000000000) throws OSError: [Errno 22] Invalid argument / ValueError: year out of range.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/services/gemini_reporter.py",
+          "fix": "Normalize timestamp in _build_forensic_prompt: if measurement_time > 1e11, divide by 1000 before passing to datetime.fromtimestamp().",
+          "severity": "HIGH"
+        },
+        {
+          "category": "broken_import",
+          "description": "Incomplete fallback for pycardano in phase3_oracle_client.py: lines 12-26 only assign 'BlockFrostChainContext = None' upon ImportError, leaving PlutusData, Network, TransactionBuilder, TransactionOutput, and UTxO undefined. This immediately triggers NameError: name 'PlutusData' is not defined at line 28.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Set PlutusData = object, Network = None, and other symbols to None or safe mocks in the except ImportError block.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Phase3OracleDatum and Phase3OracleRedeemer are missing the @dataclass decorator. PyCardano PlutusData subclasses require @dataclass; without it, instantiating Phase3OracleDatum(...) at line 195 or Phase3OracleRedeemer(...) at line 185 raises TypeError: takes no arguments, and CBOR deserialization fails.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Import dataclass from dataclasses and decorate Phase3OracleDatum and Phase3OracleRedeemer with @dataclass.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "Network configuration mismatch: line 80 executes 'self.network = Network.TESTNET if network == \\\"testnet\\\" else Network.MAINNET'. When configured with CARDANO_NETWORK=preprod (the project default in .env.example), 'network == \\\"testnet\\\"' evaluates to False and erroneously switches to Network.MAINNET, causing network magic and address deserialization errors.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Handle 'preprod', 'preview', and 'testnet' correctly using Network.TESTNET, and map mainnet specifically.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Missing transaction credentials in background monitoring: api/oracle.py start_monitoring (lines 149-150) passes payment_skey=None and change_address=None with '# TODO: Load from config' to monitor_weather_realtime(). When a threshold breach occurs, trigger_oracle attempts to sign with None, causing an unhandled exception inside the background task.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/api/oracle.py",
+          "fix": "Load payment signing key and change address from secure config/vault and validate their presence before initiating monitoring tasks.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "Prompt injection vulnerability in gemini_reporter.py: user-controlled fields (policy_id, location_id, beneficiary) and raw JSON payloads are directly string-interpolated into the LLM system prompt without sanitization or structural fencing, enabling attackers to alter the adjuster verdict.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/services/gemini_reporter.py",
+          "fix": "Sanitize inputs, wrap untrusted metadata within strict XML/JSON data boundaries in the prompt, and specify explicit system instructions forbidding overriding instructions from data fields.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "RiskAssessmentAgent.assess() returns hardcoded static mock responses (risk_score: 0.0, confidence: 0.0, empty factors and recommendations) posing as an AI risk analysis engine.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/risk_agent.py",
+          "fix": "Implement real risk assessment using CrewAI with actuarial/weather datasets, or flag endpoint as in-development with a 501 Not Implemented status.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "Hardcoded nonce=1 in api/oracle.py line 99: 'nonce=1 # Placeholder - should get from current datum'. If last_nonce in the on-chain UTxO datum is >= 1, the transaction will be permanently rejected by Cardano validator replay protection (expect red.nonce > datum.last_nonce).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/api/oracle.py",
+          "fix": "Query the current oracle UTxO datum from the ledger/Blockfrost, extract last_nonce, and increment it dynamically.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "The entire risk API router (app/api/risk.py) is dead code: it is commented out in main.py (line 74) and never mounted into the FastAPI application. Furthermore, it does not even import or call RiskAssessmentAgent.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/api/risk.py",
+          "fix": "Mount the router in main.py once implemented and wire it to RiskAssessmentAgent, or delete if obsolete.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "integration",
+          "description": "gemini_reporter.py bypasses app.core.config.settings and directly accesses os.getenv('GEMINI_API_KEY'). If GOOGLE_API_KEY is configured (as defined in config.py and .env.example), gemini_reporter raises ValueError: GEMINI_API_KEY not found.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/services/gemini_reporter.py",
+          "fix": "Import settings from app.core.config and check both settings.google_api_key and settings.gemini_api_key.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "missing_impl",
+          "description": "Blocking synchronous iteration inside an async generator in gemini_reporter.py (lines 122-127): self.model.generate_content(..., stream=True) returns a synchronous iterator, and running 'for chunk in response:' on the main event loop blocks all other async requests during network stream processing.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/services/gemini_reporter.py",
+          "fix": "Use self.model.generate_content_async(prompt, stream=True) and iterate with 'async for chunk in response:'.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "Rate limit bypass race condition in _enforce_rate_limit (gemini_reporter.py lines 160-180): awaiting asyncio.sleep allows multiple concurrent coroutines to resume at once and append timestamps, exceeding max_requests_per_minute. Also, in-memory rate limiting is ineffective across multi-worker deployments.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/services/gemini_reporter.py",
+          "fix": "Use an asyncio.Lock or token bucket algorithm with Redis for multi-process rate limiting.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "mock_data",
+          "description": "Health check endpoint (/health) in main.py (lines 40-52) returns hardcoded static statuses (oracle: 'ready', forensics: 'ready') regardless of whether credentials are valid or services are initialized.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/main.py",
+          "fix": "Perform dynamic health checks: verify oracle_client is initialized and test Gemini API connectivity before returning healthy status.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "mock_data",
+          "description": "Silent fallback to measured wind speed for trigger threshold in gemini_reporter.py line 204: 'threshold = oracle_payload.get(\\\"threshold\\\", wind_speed)'. If threshold is missing from payload, it fakes that the trigger threshold was equal to the measured wind speed.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/services/gemini_reporter.py",
+          "fix": "Require threshold in OraclePayload schema validation and reject payloads missing a trigger threshold.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "RiskAssessmentAgent in app/agents/risk_agent.py is completely orphaned: never imported, instantiated, or referenced anywhere across the entire repository.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/risk_agent.py",
+          "fix": "Connect to risk API router or archive the file until CrewAI implementation begins.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "Unused parameter 'background_tasks: BackgroundTasks' in api/oracle.py line 116. The function never uses background_tasks and instead invokes asyncio.create_task() directly.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/api/oracle.py",
+          "fix": "Remove BackgroundTasks parameter or use background_tasks.add_task for proper FastAPI task lifecycle management.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "CLI execution block in phase3_oracle_client.py (lines 348-380): contains invalid dummy hex strings ('your_28_byte_policy_id_here') that crash immediately if executed directly.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/swarm/app/agents/phase3_oracle_client.py",
+          "fix": "Remove or replace with an executable integration test script that loads test keys from .env.",
+          "severity": "LOW"
+        }
+      ],
+      "group": "backend_swarm",
+      "summary": "The backend_swarm subsystem exhibits critical architectural vulnerabilities and integration breakdowns. Unauthenticated cryptographic signing endpoints (/api/v1/oracle/sign and /api/v1/oracle/initialize) create severe risk of treasury theft. The oracle monitoring loop relies on random.uniform() mock weather data posing as production telemetry. Core modules fail to boot or run due to missing dependencies (cbor2), broken pycardano fallback handling, missing @dataclass decorators on PlutusData, invalid await expressions on synchronous PyCardano methods, and Pydantic Settings v2 CORS list parsing errors. Furthermore, routing mismatches (/api/v1/forensics vs /forensics), timestamp scale mismatches (milliseconds vs seconds triggering OSError), unmounted routers (risk.py), and prompt injection vectors in Gemini report generation require comprehensive remediation before production deployment."
+    },
+    {
+      "critical_defects": [
+        {
+          "category": "broken_import",
+          "description": "app/phase6/app/main.py: Missing python-dotenv in phase6/requirements.txt. 'from dotenv import load_dotenv' fails with ModuleNotFoundError when running in a standalone phase6 environment.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Add 'python-dotenv>=1.0.0' to app/phase6/requirements.txt.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "broken_import",
+          "description": "app/phase6/app/main.py: 'logger' is referenced at line 41 ('logger.warning(...)') inside the except ImportError block before being initialized at line 54 ('logger = logging.getLogger(__name__)'). If 'app.api.forensics' fails to import (e.g. missing google-generativeai), it triggers a fatal NameError: name 'logger' is not defined and crashes startup.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Initialize 'logger = logging.getLogger(__name__)' before the try/except import block of forensics.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "app/phase6/app/main.py: Endpoint '/oracle/run' lacks authentication and authorization. Anyone can submit arbitrary coordinates and policy IDs to trigger automated cryptographic Ed25519 message signing with the backend's Cardano private key (CARDANO_SK_HEX) to authorize on-chain insurance payouts.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Implement authentication (API keys, JWT, or HMAC request signatures) and strict rate-limiting on '/oracle/run'.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "app/phase6/app/main.py: CORS middleware is configured with allow_origins=['*'] and allow_credentials=True. Under the CORS/Fetch specification, wildcard origins cannot be used with credentials, exposing the API to security warnings and potential credential leakage.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Restrict allow_origins to specific trusted origins configured via environment variables or set allow_credentials=False.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "app/phase6/app/main.py & app/phase6/app/models.py: 'threshold_wind_speed' is accepted directly from the client request payload without verifying the actual threshold on-chain or against policy storage. A caller can pass 'threshold_wind_speed: 0' to force an immediate oracle payout trigger for any wind speed.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Validate and fetch threshold_wind_speed from on-chain policy datum or verified backend registry rather than accepting user input.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "app/phase6/app/main.py: Health check endpoint '/health' hardcodes 'weather_service: True' and 'cardano_signer: True' in services_status without performing any live check or ping to verify service availability.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Implement actual ping/validation checks for weather API and Cardano key accessibility during health checks.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase6/app/main.py: Server configuration variables PHASE6_HOST, PHASE6_PORT, PHASE6_WORKERS, and PHASE6_LOG_LEVEL defined in .env.example are completely ignored. Values are hardcoded in main.py ('0.0.0.0', 8000, 'info').",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Read host, port, workers, and log level from os.getenv('PHASE6_HOST', '0.0.0.0'), os.getenv('PHASE6_PORT', 8000), etc.",
+          "severity": "LOW"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase6/app/main.py: 'BaseModel' and 'Field' are imported from pydantic at line 27 but never used.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/main.py",
+          "fix": "Remove unused imports 'BaseModel' and 'Field'.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase6/app/agents.py: Cryptographic timestamp desynchronization. In Arbiter.make_decision (line 308), the Ed25519 signature is generated over measurement_time = int(time.time() * 1000). However, Phase6ArbiterDecision does not store this timestamp, and execute_oracle_pipeline (line 423) generates a NEW measurement_time = int(time.time() * 1000) when constructing Phase6OracleResponse. Because the returned timestamp does not match the signed timestamp, on-chain Ed25519 signature verification fails 100% of the time in phase3_oracle.ak.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/agents.py",
+          "fix": "Store measurement_time in Phase6ArbiterDecision during signing and reuse that exact signed timestamp in Phase6OracleResponse.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "missing_impl",
+          "description": "app/phase6/app/agents.py: Secondary source validation crashes on every run. Phase6SecondaryDataService.get_validation_data returns {'wind_speed': None}. In Auditor.validate_weather_data (lines 165-168), secondary_data.get('wind_speed', primary_speed) evaluates to None because the key exists. Then abs(primary_speed - secondary_speed) raises TypeError: unsupported operand type(s) for -: 'int' and 'NoneType', crashing secondary validation and falling back to primary-only on every execution.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/agents.py",
+          "fix": "Update fallback extraction to 'secondary_data.get('wind_speed') or primary_speed' and implement actual wind speed parsing in secondary data sources.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "security",
+          "description": "app/phase6/app/agents.py: In-memory nonce counter ('self.nonce_counter = int(time.time() * 1000)') causes race conditions, duplicate nonces, and desynchronization across multi-process workers (e.g. uvicorn with 4 workers). Furthermore, nonces are never checked against on-chain datum.last_nonce, causing potential replay rejections on Cardano.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/agents.py",
+          "fix": "Query on-chain datum.last_nonce via Cardano indexer (Blockfrost/Koios) and persist monotonic nonces in shared atomic storage.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "app/phase6/app/agents.py: When trigger is False, execute_oracle_pipeline returns signature='0' * 128 (128 hex zeroes) pretending to be a 64-byte Ed25519 signature, and hardcodes sources['secondary'] = 'NOAA/FlightAware' even when secondary source failed or used mock data.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/agents.py",
+          "fix": "Return None or empty string for signature when untriggered, and dynamically populate sources with actual providers used.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase6/app/agents.py: Unused imports 'Dict', 'Any', 'Optional' from typing at line 12.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/agents.py",
+          "fix": "Remove unused imports from typing.",
+          "severity": "LOW"
+        },
+        {
+          "category": "mock_data",
+          "description": "app/phase6/app/models.py: Pydantic example schema for Phase6OracleRequest contains policy_id='a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6' which contains non-hex characters ('g-z'). If passed to Phase6CanonicalMessage.to_bytes(), bytes.fromhex() immediately crashes with ValueError: non-hexadecimal number found in fromhex() arg.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/models.py",
+          "fix": "Replace example with valid 56-character hex string (e.g. '0123456789abcdef0123456789abcdef0123456789abcdef01234567').",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "security",
+          "description": "app/phase6/app/models.py: Phase6OracleRequest.policy_id only checks min_length=56 and max_length=56, but lacks hexadecimal character validation. Invalid hex strings crash to_bytes() with an unhandled 500 server error.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/models.py",
+          "fix": "Add regex pattern validation '^[0-9a-fA-F]{56}$' to policy_id field.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase6/app/models.py: Integer serialization in Phase6CanonicalMessage.to_bytes() uses cbor2.dumps(int), producing standard CBOR integers which do not match Plutus aiken.serialise_data(Int) encoding in phase3_oracle.ak. Additionally, location_id is UTF-8 encoded in to_bytes() but documented as hex bytes in comments, leading to signature verification failure on-chain.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/models.py",
+          "fix": "Match exact PlutusData CBOR serialization and byte encoding used by Aiken's phase3_build_message.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase6/app/models.py: 'validator' imported from pydantic at line 12 is never used. Deprecated Pydantic v1 Config syntax ('class Config: schema_extra = ...') is used despite pydantic==2.5.3 in requirements.txt.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/app/models.py",
+          "fix": "Remove unused import and upgrade to Pydantic v2 'model_config = ConfigDict(json_schema_extra=...)'.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "app/phase6/requirements.txt: Missing 'python-dotenv' and 'google-generativeai' packages. If main.py loads .env or enables Phase 7 forensics router, missing packages trigger application crash.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/requirements.txt",
+          "fix": "Add 'python-dotenv>=1.0.0' and 'google-generativeai>=0.5.0' to requirements.txt.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase6/requirements.txt: 'python-multipart==0.0.6' is listed as a dependency, but Phase 6 contains no file upload or form-data endpoints.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/requirements.txt",
+          "fix": "Remove 'python-multipart' if unused.",
+          "severity": "LOW"
+        },
+        {
+          "category": "security",
+          "description": "app/phase6/.env.example: Exposes weak, predictable example signing key 'CARDANO_SK_HEX=0123456789abcdef...' which, if copied into active environments, enables attackers to forge oracle trigger signatures. Also lacks environment variables for securing the /oracle/run endpoint and setting allowed CORS origins.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase6/.env.example",
+          "fix": "Add clear security warnings, add ORACLE_API_KEY and CORS_ORIGINS variables, and document secure key generation via cardano_signer.py.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase7/backend/.env.example: Port configuration PORT=8000 collides with Phase 6 running on port 8000. ARBITER_API_URL=http://localhost:8001 assumes Phase 6 runs on port 8001, but Phase 6 defaults to 8000. Additionally, backend/app/main.py never calls load_dotenv(), so these variables are never loaded on startup.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/.env.example",
+          "fix": "Set default PORT=8001, configure Phase 6 ARBITER_API_URL=http://localhost:8000, and call load_dotenv() in main.py.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase7/backend/.env.example: Variables CARDANO_NETWORK, BLOCKFROST_API_KEY, ARBITER_API_URL, and CORS_ORIGINS are defined but completely unused anywhere in the phase 7 backend codebase. CORS origins are hardcoded in main.py.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/.env.example",
+          "fix": "Wire CORS_ORIGINS into main.py CORSMiddleware and remove unused variables or implement Blockfrost/Arbiter integrations.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "app/phase7/backend/requirements.txt: Dependency 'google-generativeai>=0.3.0' is too loose. Versions 0.3.x and 0.4.x do not support 'gemini-1.5-flash' used in gemini_reporter.py (added in 0.5.0+), causing model initialization failure.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/requirements.txt",
+          "fix": "Pin 'google-generativeai>=0.5.0'.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase7/backend/requirements.txt: 'aiofiles>=23.0.0' and 'httpx>=0.25.0' are listed in requirements.txt but never imported or used in phase7/backend/app.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/requirements.txt",
+          "fix": "Remove unused dependencies aiofiles and httpx.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase7/backend/app/main.py & app/phase6/app/models.py: Severe data format and unit mismatch between Phase 6 and Phase 7. Phase 6 emits wind_speed as an integer scaled by 100 (e.g. 2530 for 25.3 m/s), whereas Phase 7 OraclePayload treats wind_speed as a float in m/s (resulting in Gemini reporting 2530 m/s = 5660 mph). Furthermore, Phase 6 emits measurement_time in milliseconds (1730000000000), but Phase 7 calls datetime.fromtimestamp(measurement_time) expecting seconds, raising OSError: [Errno 22] Invalid argument / OverflowError and crashing.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/app/main.py",
+          "fix": "Standardize units: divide wind_speed by 100 when receiving from Phase 6, and convert millisecond timestamps to seconds (timestamp / 1000) before calling datetime.fromtimestamp().",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase7/backend/app/main.py: Routing path mismatch. Frontend clients (forensicsClient.ts) call '/api/v1/forensics/stream' and '/api/v1/forensics/generate', but phase7/backend/app/main.py registers routes at '/forensics/stream' and '/forensics/generate' (missing '/api/v1' prefix), resulting in HTTP 404 errors.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/app/main.py",
+          "fix": "Mount routes under prefix '/api/v1/forensics' or include an APIRouter with prefix='/api/v1/forensics'.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "app/phase7/backend/app/main.py: Endpoints '/policies/{policy_id}', '/treasury/{vault_address}', and '/oracle/submit' are non-functional stubs returning hardcoded fake mock data ('Phase 1/2/6 integration pending', balance 0).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase7/backend/app/main.py",
+          "fix": "Implement real integrations with Cardano node/Blockfrost and Arbiter service, or document and guard them as dev-only stubs.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "broken_import",
+          "description": "app/phase9/lib/phase9ProofService.ts: Missing dependency 'blakejs' in root app/package.json. While present in phase9/package.json, importing this service into the main Next.js project causes 'Module not found: Can't resolve 'blakejs''.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/lib/phase9ProofService.ts",
+          "fix": "Install 'blakejs' into root app/package.json dependencies.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "broken_import",
+          "description": "app/phase9/lib/phase9ProofService.ts: 'Buffer.from(hash).toString('hex')' at line 54 relies on Node.js Buffer global. In client-side Next.js browser environments, Buffer is not defined, throwing runtime ReferenceError: Buffer is not defined when hashing documents.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/lib/phase9ProofService.ts",
+          "fix": "Replace Buffer conversion with pure browser-compatible hex formatting: Array.from(hash).map(b => b.toString(16).padStart(2, '0')).join('').",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "mock_data",
+          "description": "app/phase9/lib/phase9ProofService.ts: In phase9SubmitProof (lines 121-123), when proofUtxo is omitted, the function hardcodes picking the first arbitrary UTxO at the validator address ('utxoToSpend = utxos[0]'). If multiple policies exist at the script, it attempts to spend an unrelated user's UTxO, causing script failure or fund theft attempt.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/lib/phase9ProofService.ts",
+          "fix": "Filter UTxOs by matching policy_id in datum, or mandate passing a specific proofUtxo parameter.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "missing_impl",
+          "description": "app/phase9/lib/phase9ProofService.ts: 'Data.from<Phase9ProofDatum>(utxoToSpend.datum)' and 'Data.to<Phase9ProofRedeemer>(redeemer)' lack runtime Lucid Data schemas. In Lucid, generic type arguments are erased; without a schema parameter, Data.from returns raw Plutus Data (Constr/fields) rather than typed object keys. Accessing datum.deadline and datum.min_payout returns undefined, breaking deadline checks and payout transaction building.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/lib/phase9ProofService.ts",
+          "fix": "Define runtime Lucid Data schemas using Data.Object / Data.Enum for Phase9ProofDatum and Phase9ProofRedeemer.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "missing_impl",
+          "description": "app/phase9/lib/phase9ProofService.ts: phase9GetValidatorAddress throws an unhandled error if NEXT_PUBLIC_PHASE9_VALIDATOR_ADDRESS is missing. The fallback function phase9LoadValidator is commented out as an unimplemented placeholder.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/lib/phase9ProofService.ts",
+          "fix": "Implement compiled Plutus blueprint loading or set default validator address in environment config.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase9/lib/phase9ProofService.ts: 'TxHash' import is unused. 'Phase9ProofResult' interface, 'phase9HashFile', 'phase9HashString', 'phase9VerifyDocumentHash', and type re-exports (Phase9ProofDatumType, Phase9ProofRedeemerType) are exported but never used anywhere in the application.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/lib/phase9ProofService.ts",
+          "fix": "Remove or consolidate unused functions and type declarations.",
+          "severity": "LOW"
+        },
+        {
+          "category": "broken_import",
+          "description": "app/phase9/components/Phase9ProofOfLoss.tsx: Broken import path 'import { phase9ComputeDocumentHash, phase9SubmitProof } from '@/lib/phase9ProofService''. tsconfig.json maps '@/*' to './src/*', but phase9ProofService.ts is located in 'app/phase9/lib/', causing Next.js build compilation failure 'Module not found: Can't resolve '@/lib/phase9ProofService''.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/components/Phase9ProofOfLoss.tsx",
+          "fix": "Update import path to '../../phase9/lib/phase9ProofService' or relocate phase9ProofService.ts into app/src/lib/.",
+          "severity": "CRITICAL"
+        },
+        {
+          "category": "security",
+          "description": "app/phase9/components/Phase9ProofOfLoss.tsx: Phase9ProofOfLoss provides no input field, prop, or state for policy_id. It calls phase9SubmitProof without policy binding or proofUtxo, triggering the backend to arbitrarily spend utxos[0].",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/components/Phase9ProofOfLoss.tsx",
+          "fix": "Add a required policy_id input or prop to bind the claim to the specific policy NFT UTxO.",
+          "severity": "HIGH"
+        },
+        {
+          "category": "mock_data",
+          "description": "app/phase9/components/Phase9ProofOfLoss.tsx: Transaction explorer link is hardcoded to 'https://preprod.cardanoscan.io/transaction/${proofStatus.txHash}' regardless of configured network (mainnet, preview, local testnet).",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/components/Phase9ProofOfLoss.tsx",
+          "fix": "Dynamically construct explorer URLs based on active wallet network configuration.",
+          "severity": "LOW"
+        },
+        {
+          "category": "integration",
+          "description": "app/phase9/components/Phase9ProofOfLoss.tsx: Disconnected UI components. Phase9ProofOfLoss and Phase9ProofOfLossCompact are completely orphaned and never imported or rendered in any Next.js page route or app layout.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/components/Phase9ProofOfLoss.tsx",
+          "fix": "Export and integrate Phase9ProofOfLoss into the claims/policyholder dashboard routes in app/src/app/.",
+          "severity": "MEDIUM"
+        },
+        {
+          "category": "dead_code",
+          "description": "app/phase9/components/Phase9ProofOfLoss.tsx: Interface Phase9ProofDatum (lines 21-27) is declared but never referenced. State variable 'file' is set but never read. 'walletAddress' destructured from useWallet() is never used.",
+          "file": "c:/Users/Admin/Downloads/Hyperion-main/app/phase9/components/Phase9ProofOfLoss.tsx",
+          "fix": "Remove unused interface Phase9ProofDatum, unused state 'file', and unused variable 'walletAddress'.",
+          "severity": "LOW"
+        }
+      ],
+      "group": "phase_backends",
+      "summary": "The Hyperion phase_backends group (comprising Phase 6 FastAPI AI agent oracle, Phase 7 Gemini forensic reporting backend, and Phase 9 client-side zero-knowledge proof of loss service and UI) suffers from critical architectural, cryptographic, and integration defects that prevent functional end-to-end operation. Key critical findings include: (1) A fatal cryptographic timestamp desynchronization in Phase 6 Arbiter where the signed timestamp does not match the returned timestamp in Phase6OracleResponse, causing on-chain Ed25519 signature verification in phase3_oracle.ak to fail 100% of the time; (2) Fatal NameError in Phase 6 main.py referencing 'logger' before initialization inside the ImportError handler, crashing startup if forensics is missing; (3) Unauthenticated '/oracle/run' endpoint allowing arbitrary callers to trigger Cardano Ed25519 signature generation with client-supplied zero wind speed thresholds; (4) Fatal TypeError in Auditor agent secondary validation crashing on every execution; (5) Severe data contract mismatch between Phase 6 and Phase 7 (wind speed scaled by 100 vs raw float, and millisecond vs second timestamps raising OSError/OverflowError); (6) Phase 7 standalone backend missing load_dotenv() and using wrong routing prefixes (/forensics instead of /api/v1/forensics); (7) Broken imports in Phase 9 (importing from nonexistent @/lib/phase9ProofService), runtime ReferenceError: Buffer is not defined in browser execution, missing Lucid runtime Data schemas, and unsafe fallback spending utxos[0] arbitrarily without policy_id binding. Multiple dead code paths, fake hardcoded stubs, and missing dependencies (python-dotenv, blakejs, google-generativeai>=0.5.0) were identified across all audited files."
+    }
+  ],
+  "total_defects": 202
+}

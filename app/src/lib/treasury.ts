@@ -40,7 +40,7 @@ export const ADA_ASSET: AssetClass = {
 };
 
 // Minimum ADA required for UTxO (Cardano protocol parameter)
-export const MIN_UTXO_ADA = 2_000_000n; // 2 ADA
+export const MIN_UTXO_ADA = BigInt(2_000_000); // 2 ADA
 
 // ============================================================================
 // TREASURY DATUM SERIALIZATION
@@ -337,8 +337,8 @@ export async function requestPayout(
 export async function getTreasuryTVL(lucid: Lucid): Promise<bigint> {
   const utxos = await lucid.utxosAt(TREASURY_SCRIPT_ADDRESS);
   const totalLovelace = utxos.reduce((sum, utxo) => {
-    return sum + (utxo.assets.lovelace || 0n);
-  }, 0n);
+    return sum + (utxo.assets.lovelace || BigInt(0));
+  }, BigInt(0));
   
   return totalLovelace;
 }

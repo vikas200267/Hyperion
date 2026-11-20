@@ -1,0 +1,62 @@
+name: Hyperion CI / CD Pipeline
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-test:
+    name: Backend Test Suite & Cryptographic Auditing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Backend Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install httpx pytest pytest-asyncio
+
+      - name: Execute Consolidated Backend Integration Tests (18 Tests)
+        env:
+          PYTHONPATH: backend:backend/tests
+        run: |
+          python -c "import test_consolidated_backend as t; [getattr(t, f)() for f in dir(t) if f.startswith('test_')]; print('18 Backend Tests PASSED')"
+
+      - name: Execute Concurrency & Invariant Verification
+        env:
+          PYTHONPATH: backend:backend/tests
+        run: |
+          python -c "import test_concurrency_and_invariants as t; t.test_concurrent_claim_submission_race_condition(); t.test_treasury_payout_reserve_limit_invariant(); t.test_concurrent_burst_ingestion_deduplication(); print('Invariant & Concurrency Tests PASSED')"
+
+      - name: Verify Cryptographic Proof-of-Trigger Signatures
+        run: |
+          python scripts/verify_proof.py --test
+
+  frontend-build:
+    name: Frontend Build & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: 'npm'
+          cache-dependency-path: 'app/package-lock.json'
+
+      - name: Install Frontend Dependencies
+        working-directory: ./app
+        run: npm ci
+
+      - name: Build Next.js Application
+        working-directory: ./app
+        run: npm run build

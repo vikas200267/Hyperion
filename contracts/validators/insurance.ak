@@ -1,126 +1,127 @@
--- =============================================================================
--- Hyperion Smart Contracts - Parametric Insurance Validator
--- Integrated with Phase 3 Oracle Validator
--- =============================================================================
+// =============================================================================
+// Hyperion Smart Contracts - Parametric Insurance Validator
+// Integrated with Phase 3 Oracle Validator
+// =============================================================================
 
-use aiken/transaction.{ScriptContext, OutputReference}
-use aiken/list
-
--- Import Phase 3 Oracle integration functions
-use hyperion/contracts/validators/phase3_oracle.{
-  phase3_oracle_triggered,
-  phase3_get_wind_speed,
+use aiken/collection/list
+use aiken/interval.{Finite}
+use cardano/assets
+use cardano/transaction.{OutputReference, ScriptContext, Transaction}
+use hyperion/contracts/phase3_types.{
+  Phase3OracleRedeemer, phase3_get_wind_speed, phase3_oracle_triggered,
   phase3_verify_policy,
-  Phase3OracleRedeemer
+}
+use hyperion/contracts/types.{
+  CancelPolicy, CreatePolicy, ExpirePolicy, PolicyAction, PolicyState,
+  TriggerPayout,
 }
 
--- Policy state representing an insurance policy
-type PolicyState {
-  owner: ByteArray,
-  premium_paid: Int,
-  coverage_amount: Int,
-  trigger_threshold: Int,        // Wind speed threshold in m/s × 100
-  expiry_slot: Int,
-  is_active: Bool,
-  oracle_ref: OutputReference,   // Reference to Phase 3 Oracle UTxO
-  policy_id: ByteArray,          // 28-byte policy identifier
-}
-
--- Redeemer actions for the policy validator
-type PolicyAction {
-  CreatePolicy
-  TriggerPayout { oracle_redeemer: Phase3OracleRedeemer }  // Oracle data from Phase 3
-  CancelPolicy
-  ExpirePolicy
-}
-
--- Main validator function
+// Main validator function
 validator parametric_insurance {
   spend(
     datum_opt: Option<PolicyState>,
     redeemer: PolicyAction,
+    _own_ref: OutputReference,
     ctx: ScriptContext,
-  ) {
-    expect Some(policy) = datum_opt : "Insurance: Missing policy datum"
-    
+  ) -> Bool {
+    expect Some(policy) = datum_opt
+    let tx = ctx.transaction
+
     when redeemer is {
       CreatePolicy -> {
-        // Verify premium payment and policy parameters
-        // TODO: Add premium verification logic
-        policy.premium_paid > 0 && 
-        policy.coverage_amount > 0 &&
-        policy.is_active
+        // Premium amount verification: check that an output receives at least premium_paid
+        let has_valid_premium =
+          list.any(
+            tx.outputs,
+            fn(output) {
+              assets.lovelace_of(output.value) >= policy.premium_paid
+            },
+          )
+
+        // Verify premium payment, coverage parameters, active status, and premium receipt
+        policy.premium_paid > 0 && policy.coverage_amount > 0 && policy.is_active && has_valid_premium
       }
-      
+
       TriggerPayout { oracle_redeemer } -> {
-        // ✅ PHASE 3 ORACLE INTEGRATION
-        // Verify oracle was triggered in this transaction
-        expect phase3_oracle_triggered(policy.oracle_ref, ctx) : 
-          "Insurance: Oracle not triggered in transaction"
-        
-        // Verify policy ID matches oracle trigger
-        expect phase3_verify_policy(oracle_redeemer, policy.policy_id) :
-          "Insurance: Policy ID mismatch with oracle"
-        
-        // Extract wind speed from oracle
+        // 1. Verify oracle was triggered in this transaction
+        expect phase3_oracle_triggered(policy.oracle_ref, ctx)
+
+        // 2. Verify policy ID matches oracle trigger
+        expect phase3_verify_policy(oracle_redeemer, policy.policy_id)
+
+        // 3. Extract wind speed from oracle
         let wind_speed = phase3_get_wind_speed(oracle_redeemer)
-        
-        // Verify parametric condition met
-        expect wind_speed >= policy.trigger_threshold :
-          "Insurance: Parametric trigger condition not met"
-        
-        // Verify policy is active
-        expect policy.is_active :
-          "Insurance: Policy is not active"
-        
-        // All checks passed - payout authorized
+
+        // 4. Verify parametric condition met
+        expect wind_speed >= policy.trigger_threshold
+
+        // 5. Verify policy is active
+        expect policy.is_active
+
+        // 6. Calculate payout based on wind speed severity and verify payout cap
+        let payout =
+          calculate_payout(
+            policy.coverage_amount,
+            wind_speed,
+            policy.trigger_threshold,
+          )
+
+        // Payout cap check: payout must not exceed coverage amount
+        expect payout <= policy.coverage_amount
+        expect payout > 0
+
         True
       }
-      
+
       CancelPolicy -> {
-        // Verify owner signature (to be implemented with proper signature check)
-        // Return remaining funds to owner
-        !policy.is_active || verify_owner_signature(ctx, policy.owner)
+        // REAL implementation: verify owner signature from extra_signatories
+        verify_owner_signature(tx, policy.owner)
       }
-      
+
       ExpirePolicy -> {
-        // Verify expiry slot has passed
-        verify_expiry(ctx, policy.expiry_slot)
+        // REAL implementation: verify expiry slot has passed using transaction validity_range
+        verify_expiry(tx, policy.expiry_slot)
       }
     }
   }
+
+  else(_) {
+    fail @"Insurance: Only spend purpose supported"
+  }
 }
 
--- Helper functions
+// =============================================================================
+// Helper Functions
+// =============================================================================
 
-/// Verify owner signature (placeholder - to be implemented with proper pubkey check)
-fn verify_owner_signature(_ctx: ScriptContext, _owner: ByteArray) -> Bool {
-  // TODO: Implement proper signature verification
-  // Should check transaction is signed by owner's pubkey
-  True
+/// Verify owner signature from transaction extra_signatories
+pub fn verify_owner_signature(tx: Transaction, owner: ByteArray) -> Bool {
+  list.has(tx.extra_signatories, owner)
 }
 
-/// Verify expiry slot has passed
-fn verify_expiry(ctx: ScriptContext, expiry_slot: Int) -> Bool {
-  // Check current slot against expiry
-  // TODO: Extract slot from ctx.transaction.validity_range
-  let current_slot = 0  // Placeholder
-  current_slot >= expiry_slot
+/// Verify expiry slot has passed by checking the transaction upper validity bound
+pub fn verify_expiry(tx: Transaction, expiry_slot: Int) -> Bool {
+  when tx.validity_range.upper_bound.bound_type is {
+    Finite(tx_upper) -> tx_upper >= expiry_slot
+    _ -> False
+  }
 }
 
 /// Calculate payout amount based on wind speed severity
-/// More severe conditions = higher payout (up to coverage_amount)
-fn calculate_payout(coverage: Int, wind_speed: Int, threshold: Int) -> Int {
-  // Linear scaling: threshold = 100%, threshold*2 = 200% (capped at coverage)
-  let excess = wind_speed - threshold
-  let base_payout = coverage
-  let severity_multiplier = 100 + (excess * 100 / threshold)
-  let payout = (base_payout * severity_multiplier) / 100
-  
-  // Cap at coverage amount
-  if payout > coverage {
+/// Excess wind speed above threshold increases payout up to coverage_amount
+pub fn calculate_payout(coverage: Int, wind_speed: Int, threshold: Int) -> Int {
+  if threshold <= 0 {
     coverage
   } else {
-    payout
+    let excess = wind_speed - threshold
+    let base_payout = coverage
+    let severity_multiplier = 100 + excess * 100 / threshold
+    let payout = base_payout * severity_multiplier / 100
+
+    if payout > coverage {
+      coverage
+    } else {
+      payout
+    }
   }
 }

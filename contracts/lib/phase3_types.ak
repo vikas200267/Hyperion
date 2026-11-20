@@ -1,9 +1,15 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// PROJECT HYPERION - PHASE 3: SHARED TYPE DEFINITIONS
+// PROJECT HYPERION - PHASE 3: SHARED TYPE DEFINITIONS & ORACLE UTILITIES
 // ═══════════════════════════════════════════════════════════════════════════
-// Modular type exports for Phase 3 Oracle Validator
-// Import with: use hyperion/contracts/lib/phase3_types.{Phase3OracleDatum, Phase3OracleRedeemer}
+// Modular type exports and helpers for Phase 3 Oracle Validator
+// Import with:
+//   use hyperion/contracts/phase3_types.{Phase3OracleDatum, Phase3OracleRedeemer}
 // ═══════════════════════════════════════════════════════════════════════════
+
+use aiken/builtin
+use aiken/collection/list
+use aiken/primitive/bytearray
+use cardano/transaction.{OutputReference, ScriptContext}
 
 /// Phase 3 Datum - Oracle configuration and state
 pub type Phase3OracleDatum {
@@ -22,4 +28,62 @@ pub type Phase3OracleRedeemer {
   policy_id: ByteArray,               // Insurance policy identifier (28 bytes)
   location_id: ByteArray,             // Must match datum location_id
   signature: ByteArray,               // Ed25519 signature (64 bytes)
+}
+
+/// Canonical message builder for Ed25519 oracle signature
+/// Off-chain agents MUST replicate this exact format before signing
+pub fn phase3_build_message(red: Phase3OracleRedeemer) -> ByteArray {
+  let prefix = "HYPERION_ORACLE_V1|"
+  let wind_bytes = builtin.serialise_data(red.wind_speed)
+  let time_bytes = builtin.serialise_data(red.measurement_time)
+  let nonce_bytes = builtin.serialise_data(red.nonce)
+
+  prefix
+    |> bytearray.concat(red.policy_id)
+    |> bytearray.concat("|")
+    |> bytearray.concat(red.location_id)
+    |> bytearray.concat("|")
+    |> bytearray.concat(wind_bytes)
+    |> bytearray.concat("|")
+    |> bytearray.concat(time_bytes)
+    |> bytearray.concat("|")
+    |> bytearray.concat(nonce_bytes)
+}
+
+/// Check if oracle was triggered in this transaction
+/// Verifies the oracle reference UTxO is consumed in transaction inputs
+pub fn phase3_oracle_triggered(
+  oracle_input_ref: OutputReference,
+  ctx: ScriptContext,
+) -> Bool {
+  list.any(
+    ctx.transaction.inputs,
+    fn(input) { input.output_reference == oracle_input_ref },
+  )
+}
+
+/// Extract wind speed from oracle redeemer
+pub fn phase3_get_wind_speed(red: Phase3OracleRedeemer) -> Int {
+  red.wind_speed
+}
+
+/// Extract measurement timestamp from oracle redeemer
+pub fn phase3_get_timestamp(red: Phase3OracleRedeemer) -> Int {
+  red.measurement_time
+}
+
+/// Verify policy ID matches oracle trigger
+pub fn phase3_verify_policy(
+  red: Phase3OracleRedeemer,
+  expected_policy: ByteArray,
+) -> Bool {
+  red.policy_id == expected_policy
+}
+
+/// Extract full oracle datum
+pub fn phase3_extract_datum(
+  datum_opt: Option<Phase3OracleDatum>,
+) -> Phase3OracleDatum {
+  expect Some(datum) = datum_opt
+  datum
 }

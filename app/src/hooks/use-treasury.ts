@@ -28,7 +28,7 @@ export function useTreasury() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [operations, setOperations] = useState<TreasuryOperation[]>([]);
-  const [tvl, setTvl] = useState<bigint>(0n);
+  const [tvl, setTvl] = useState<bigint>(BigInt(0));
 
   /**
    * Deposit premium to treasury
@@ -107,7 +107,7 @@ export function useTreasury() {
     const operation: TreasuryOperation = {
       type: 'payout',
       policyId,
-      amount: 0n, // Will be determined by treasury datum
+      amount: BigInt(0), // Will be determined by treasury datum
       status: 'pending',
       timestamp: Date.now()
     };
@@ -119,7 +119,7 @@ export function useTreasury() {
       const treasuryUtxo = await findTreasuryUTxO(lucid, policyId);
       if (treasuryUtxo && treasuryUtxo.datum) {
         // Parse to get payout amount (simplified)
-        operation.amount = treasuryUtxo.assets.lovelace || 0n;
+        operation.amount = treasuryUtxo.assets.lovelace || BigInt(0);
       }
 
       const txHash = await requestPayout(
@@ -171,7 +171,7 @@ export function useTreasury() {
       return totalLocked;
     } catch (error) {
       console.error('Failed to fetch treasury TVL:', error);
-      return 0n;
+      return BigInt(0);
     }
   }, []);
 
