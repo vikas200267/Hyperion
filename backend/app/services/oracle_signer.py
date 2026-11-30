@@ -20,22 +20,25 @@ class OracleSigner:
     """
 
     def __init__(self, signing_key_hex: str = None):
-        sk_hex = signing_key_hex or settings.CARDANO_SK_HEX
-        try:
-            # If provided 64 hex chars (32 bytes seed)
-            if len(sk_hex) == 64:
-                seed_bytes = bytes.fromhex(sk_hex)
-                self.signing_key = SigningKey(seed_bytes)
-            elif len(sk_hex) == 128:
-                # 64 bytes keypair
-                self.signing_key = SigningKey(bytes.fromhex(sk_hex)[:32])
-            else:
-                # Default fallback deterministic seed
-                logger.warning("Invalid CARDANO_SK_HEX length; initializing with dev fallback key")
-                self.signing_key = SigningKey(b"\x01" * 32)
-        except Exception as e:
-            logger.error(f"Failed to load signing key: {e}. Using dev fallback.")
-            self.signing_key = SigningKey(b"\x01" * 32)
+        sk_hex = (signing_key_hex if signing_key_hex is not None else settings.CARDANO_SK_HEX).strip()
+        if sk_hex:
+            try:
+                if len(sk_hex) == 64:
+                    self.signing_key = SigningKey(bytes.fromhex(sk_hex))
+                elif len(sk_hex) == 128:
+                    self.signing_key = SigningKey(bytes.fromhex(sk_hex)[:32])
+                else:
+                    raise ValueError(f"Expected 64 or 128 hex chars, got {len(sk_hex)}")
+            except Exception as e:
+                if settings.ENVIRONMENT == "production":
+                    raise RuntimeError(f"Invalid CARDANO_SK_HEX in production: {e}") from e
+                logger.warning(f"Invalid CARDANO_SK_HEX ({e}); generating ephemeral key for {settings.ENVIRONMENT}")
+                self.signing_key = SigningKey.generate()
+        else:
+            if settings.ENVIRONMENT == "production":
+                raise RuntimeError("CARDANO_SK_HEX must be configured in production")
+            logger.warning("CARDANO_SK_HEX not set; generating ephemeral Ed25519 key for %s", settings.ENVIRONMENT)
+            self.signing_key = SigningKey.generate()
 
         self.verify_key = self.signing_key.verify_key
         logger.info(f"OracleSigner ready with public key: {self.get_public_key_hex()[:16]}...")

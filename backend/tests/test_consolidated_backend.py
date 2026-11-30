@@ -110,17 +110,60 @@ def test_oracle_status_and_trigger():
     assert "oracle_vk" in data
     assert len(data["oracle_vk"]) == 64
 
-    # Trigger
+    # Trigger without admin key must be rejected
+    unauth_res = client.post("/api/v1/oracle/trigger", json={
+        "policy_id": "00" * 28,
+        "location_id": "miami_coastal",
+        "wind_speed": 28.5
+    })
+    assert unauth_res.status_code == 401
+
+    # Trigger with admin key succeeds
+    from app.config import settings
     trigger_payload = {
         "policy_id": "00" * 28,
         "location_id": "miami_coastal",
         "wind_speed": 28.5
     }
-    trigger_res = client.post("/api/v1/oracle/trigger", json=trigger_payload)
+    trigger_res = client.post(
+        "/api/v1/oracle/trigger",
+        json=trigger_payload,
+        headers={"X-Admin-Key": settings.ADMIN_API_KEY},
+    )
     assert trigger_res.status_code == 200
     res_data = trigger_res.json()
     assert res_data["wind_speed"] == 2850
     assert len(res_data["signature"]) == 128
+
+
+def test_cip8_wallet_auth_challenge_and_verify():
+    from nacl.signing import SigningKey
+    sk = SigningKey.generate()
+    vk_hex = sk.verify_key.encode().hex()
+    addr = "addr_test1qz2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzer3n0d3vllmyqwsx5wktcd8cc3sq835lu7drv2xwl2wywfgs68faae"
+
+    ch_res = client.post("/api/v1/auth/challenge", json={"address": addr})
+    assert ch_res.status_code == 200
+    ch = ch_res.json()
+
+    sig_hex = sk.sign(ch["message"].encode("utf-8")).signature.hex()
+    ver_res = client.post("/api/v1/auth/verify", json={
+        "address": addr,
+        "nonce": ch["nonce"],
+        "signature": sig_hex,
+        "key": vk_hex,
+    })
+    assert ver_res.status_code == 200
+    assert ver_res.json()["authenticated"] is True
+
+    # Replay of same nonce must fail
+    replay_res = client.post("/api/v1/auth/verify", json={
+        "address": addr,
+        "nonce": ch["nonce"],
+        "signature": sig_hex,
+        "key": vk_hex,
+    })
+    assert replay_res.status_code == 401
 
 
 def test_oracle_swarm_run():

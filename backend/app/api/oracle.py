@@ -7,8 +7,9 @@ import asyncio
 import time
 import logging
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, BackgroundTasks, status
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends, status
 from pydantic import BaseModel, Field
+from app.auth import require_admin_key
 from app.services.oracle_signer import oracle_signer, OracleSigner
 from app.agents import meteorologist_agent, auditor_agent, arbiter_agent
 from app.api.ws import manager
@@ -65,7 +66,7 @@ def get_oracle_status():
     }
 
 
-@router.post("/initialize")
+@router.post("/initialize", dependencies=[Depends(require_admin_key)])
 def initialize_oracle(req: OracleInitializeRequest):
     """Reinitialize or configure oracle signing keys."""
     global oracle_signer
@@ -78,7 +79,7 @@ def initialize_oracle(req: OracleInitializeRequest):
     }
 
 
-@router.post("/trigger")
+@router.post("/trigger", dependencies=[Depends(require_admin_key)])
 def manual_trigger(req: OracleTriggerManualRequest):
     """
     Manually construct and sign an oracle payload.
@@ -185,7 +186,7 @@ async def _monitor_loop(policy_id: str, location_id: str, lat: float, lon: float
         await asyncio.sleep(interval)
 
 
-@router.post("/monitor/start")
+@router.post("/monitor/start", dependencies=[Depends(require_admin_key)])
 def start_monitoring(req: MonitorStartRequest):
     """Start continuous background monitoring for a policy."""
     job_key = f"{req.policy_id}_{req.location_id}"
@@ -206,7 +207,7 @@ def start_monitoring(req: MonitorStartRequest):
     return {"status": "monitoring_started", "job_key": job_key, "interval": req.interval_seconds}
 
 
-@router.post("/monitor/stop")
+@router.post("/monitor/stop", dependencies=[Depends(require_admin_key)])
 def stop_monitoring(policy_id: str, location_id: str):
     """Stop continuous background monitoring."""
     job_key = f"{policy_id}_{location_id}"

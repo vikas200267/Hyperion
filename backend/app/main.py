@@ -17,6 +17,7 @@ from app.services.oracle_signer import oracle_signer
 from app.services.ingestion import ingestion_pipeline
 from app.services.cache import fast_cache, weather_circuit_breaker
 from app.api import policies, claims, oracle, weather, forensics, risk, ws, proofs, treasury, climate_intelligence, audit
+from app.auth import router as auth_router
 from app.middleware.rate_limit import RateLimitMiddleware
 
 # Configure logging
@@ -171,3 +172,4 @@ app.include_router(treasury.router, prefix="/api/v1/treasury", tags=["Treasury &
 app.include_router(climate_intelligence.router, prefix="/api/v1/climate", tags=["Climate Intelligence & Hyperscale Ingestion"])
 app.include_router(ws.router, prefix="/ws", tags=["WebSockets"])
 app.include_router(audit.router, prefix="/api/v1/audit-logs", tags=["Audit Logs"])
+app.include_router(auth_router, prefix="/api/v1/auth", tags=["Authentication"])

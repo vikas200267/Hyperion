@@ -17,11 +17,26 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     WebSocket upgrade requests and health checks are exempt.
     """
 
-    def __init__(self, app, max_requests: int = 60, window_seconds: int = 60):
+    def __init__(self, app, max_requests: int = 60, window_seconds: int = 60, max_tracked_ips: int = 10_000):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self.max_tracked_ips = max_tracked_ips
         self._buckets: dict[str, list[float]] = defaultdict(list)
+        self._last_eviction = time.monotonic()
+
+    def _evict_stale(self, now: float) -> None:
+        if now - self._last_eviction < self.window_seconds and len(self._buckets) < self.max_tracked_ips:
+            return
+        self._last_eviction = now
+        cutoff = now - self.window_seconds
+        stale = [ip for ip, b in self._buckets.items() if not b or b[-1] < cutoff]
+        for ip in stale:
+            del self._buckets[ip]
+        # Hard cap: drop oldest entries if still over limit
+        while len(self._buckets) >= self.max_tracked_ips:
+            oldest_ip = next(iter(self._buckets))
+            del self._buckets[oldest_ip]
 
     def _get_client_ip(self, request: Request) -> str:
         forwarded = request.headers.get("x-forwarded-for")
@@ -47,6 +62,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         client_ip = self._get_client_ip(request)
         now = time.monotonic()
+        self._evict_stale(now)
 
         bucket = self._cleanup_bucket(self._buckets[client_ip], now)
         self._buckets[client_ip] = bucket

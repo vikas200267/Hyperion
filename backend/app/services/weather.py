@@ -97,8 +97,7 @@ class WeatherService:
         }
         try:
             timeout = aiohttp.ClientTimeout(total=5.0)
-            connector = aiohttp.TCPConnector(ssl=False)
-            async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
                 async with session.get(url, params=params) as resp:
                     if resp.status == 200:
                         data = await resp.json()
@@ -147,8 +146,7 @@ class WeatherService:
         }
         try:
             timeout = aiohttp.ClientTimeout(total=5.0)
-            connector = aiohttp.TCPConnector(ssl=False)
-            async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
                 async with session.get(url, params=params) as resp:
                     if resp.status == 200:
                         data = await resp.json()
