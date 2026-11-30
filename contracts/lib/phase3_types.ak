@@ -9,7 +9,7 @@
 use aiken/builtin
 use aiken/collection/list
 use aiken/primitive/bytearray
-use cardano/transaction.{OutputReference, ScriptContext}
+use cardano/transaction.{OutputReference, Transaction}
 
 /// Phase 3 Datum - Oracle configuration and state
 pub type Phase3OracleDatum {
@@ -18,6 +18,8 @@ pub type Phase3OracleDatum {
   max_age_ms: Int,                    // Maximum data age (milliseconds)
   last_nonce: Int,                    // Replay protection counter
   location_id: ByteArray,             // Geographic binding
+  thread_nft_policy: ByteArray,      // Singleton NFT minting policy (28 bytes)
+  thread_nft_name: ByteArray,        // Singleton NFT asset name
 }
 
 /// Phase 3 Redeemer - Oracle data submission
@@ -54,10 +56,10 @@ pub fn phase3_build_message(red: Phase3OracleRedeemer) -> ByteArray {
 /// Verifies the oracle reference UTxO is consumed in transaction inputs
 pub fn phase3_oracle_triggered(
   oracle_input_ref: OutputReference,
-  ctx: ScriptContext,
+  tx: Transaction,
 ) -> Bool {
   list.any(
-    ctx.transaction.inputs,
+    tx.inputs,
     fn(input) { input.output_reference == oracle_input_ref },
   )
 }

@@ -4,7 +4,7 @@
 // =============================================================================
 
 use cardano/transaction.{OutputReference}
-use hyperion/contracts/phase3_types.{Phase3OracleRedeemer}
+use phase3_types.{Phase3OracleRedeemer}
 
 // Oracle data structure for parametric triggers
 pub type OracleData {
@@ -55,6 +55,7 @@ pub type PolicyState {
   is_active: Bool,
   oracle_ref: OutputReference,   // Reference to Phase 3 Oracle UTxO
   policy_id: ByteArray,          // 28-byte policy identifier
+  treasury_address: ByteArray,   // Treasury script hash — premium must be sent here
 }
 
 // Redeemer actions for the policy validator

@@ -3,20 +3,20 @@
 // Tests run automatically during `aiken check`
 // =============================================================================
 
+use aiken/collection/dict
 use aiken/interval.{Finite, Interval, IntervalBound}
-use cardano/address.{Address, VerificationKey}
+use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets
-use cardano/transaction.{Input, Output, OutputReference, Transaction}
-use hyperion/contracts/phase3_types.{
-  Phase3OracleRedeemer, phase3_build_message, phase3_get_wind_speed,
-  phase3_verify_policy,
+use cardano/transaction.{InlineDatum, Input, NoDatum, Output, OutputReference, Transaction}
+use phase3_types.{
+  Phase3OracleRedeemer, phase3_get_wind_speed, phase3_verify_policy,
 }
-use hyperion/contracts/treasury_types.{AssetClass}
-use hyperion/contracts/validators/insurance.{
+use treasury_types.{AssetClass, OracleDatum}
+use insurance.{
   calculate_payout, verify_expiry, verify_owner_signature,
 }
-use hyperion/contracts/validators/treasury.{
-  has_minimum_asset, verify_no_leakage,
+use treasury.{
+  has_minimum_asset, has_valid_oracle_trigger, verify_no_leakage,
 }
 
 // -----------------------------------------------------------------------------
@@ -53,7 +53,7 @@ fn mock_transaction_with_signatories(signatories: List<ByteArray>) -> Transactio
     mint: assets.zero,
     certificates: [],
     withdrawals: [],
-    validity_range: interval.everything(),
+    validity_range: interval.everything,
     extra_signatories: signatories,
     redeemers: [],
     datums: dict.empty,
@@ -83,7 +83,7 @@ test verify_owner_signature_failure() {
 
 fn mock_transaction_with_upper_bound(slot: Int) -> Transaction {
   let upper = IntervalBound { bound_type: Finite(slot), is_inclusive: True }
-  let range = Interval { lower_bound: interval.everything().lower_bound, upper_bound: upper }
+  let range = Interval { lower_bound: interval.everything.lower_bound, upper_bound: upper }
   Transaction {
     inputs: [],
     reference_inputs: [],
@@ -130,7 +130,7 @@ test phase3_helpers() {
 
   let wind = phase3_get_wind_speed(redeemer)
   let policy_matches = phase3_verify_policy(redeemer, #"aabbccdd")
-  let policy_mismatch = phase3_verify_policy(redeemer, #"wrong")
+  let policy_mismatch = phase3_verify_policy(redeemer, #"00112233")
 
   wind == 3500 && policy_matches && !policy_mismatch
 }
@@ -168,7 +168,7 @@ test verify_no_leakage_conservation() {
     output: Output {
       address: addr,
       value: assets.from_lovelace(10000000),
-      datum: cardano/transaction.NoDatum,
+      datum: NoDatum,
       reference_script: None,
     },
   }
@@ -177,13 +177,13 @@ test verify_no_leakage_conservation() {
   let continuing_output = Output {
     address: addr,
     value: assets.from_lovelace(6000000),
-    datum: cardano/transaction.NoDatum,
+    datum: NoDatum,
     reference_script: None,
   }
   let payout_output = Output {
     address: other_addr,
     value: assets.from_lovelace(4000000),
-    datum: cardano/transaction.NoDatum,
+    datum: NoDatum,
     reference_script: None,
   }
 
@@ -194,4 +194,45 @@ test verify_no_leakage_conservation() {
     asset,
     4000000,
   )
+}
+
+// -----------------------------------------------------------------------------
+// Test 7: Treasury Oracle Trigger Freshness (Anti-Replay)
+// -----------------------------------------------------------------------------
+
+fn mock_oracle_ref_input(
+  oracle_hash: ByteArray,
+  policy_id: ByteArray,
+  timestamp: Int,
+  max_age_ms: Int,
+) -> Input {
+  let datum = OracleDatum { policy_id, trigger: True, timestamp, max_age_ms }
+  Input {
+    output_reference: OutputReference {
+      transaction_id: #"0000000000000000000000000000000000000000000000000000000000000001",
+      output_index: 0,
+    },
+    output: Output {
+      address: Address { payment_credential: Script(oracle_hash), stake_credential: None },
+      value: assets.from_lovelace(2000000),
+      datum: InlineDatum(datum),
+      reference_script: None,
+    },
+  }
+}
+
+test oracle_trigger_fresh_succeeds() {
+  let oracle_hash = #"abcd"
+  let pid = #"1234"
+  let ref_in = mock_oracle_ref_input(oracle_hash, pid, 1000, 500)
+  let tx = mock_transaction_with_upper_bound(1400)
+  has_valid_oracle_trigger(oracle_hash, [ref_in], pid, tx)
+}
+
+test oracle_trigger_stale_rejected() {
+  let oracle_hash = #"abcd"
+  let pid = #"1234"
+  let ref_in = mock_oracle_ref_input(oracle_hash, pid, 1000, 500)
+  let tx = mock_transaction_with_upper_bound(2000)
+  !has_valid_oracle_trigger(oracle_hash, [ref_in], pid, tx)
 }

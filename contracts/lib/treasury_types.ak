@@ -34,4 +34,5 @@ pub type OracleDatum {
   policy_id: ByteArray,           // Must match TreasuryDatum.policy_id
   trigger: Bool,                  // True when payout conditions met
   timestamp: Int,                 // POSIX time of oracle update (ms)
+  max_age_ms: Int,                // Max age for freshness — must match Phase3 config
 }

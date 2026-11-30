@@ -15,13 +15,14 @@
 
 use aiken/collection/dict.{Dict}
 use aiken/collection/list
+use aiken/interval.{Finite}
 use cardano/address.{Address, Script, VerificationKey}
 use cardano/assets.{AssetName, PolicyId, Value}
 use cardano/assets
 use cardano/transaction.{
-  InlineDatum, Input, Output, OutputReference, ScriptContext, Transaction,
+  InlineDatum, Input, Output, OutputReference, Transaction,
 }
-use hyperion/contracts/treasury_types.{
+use treasury_types.{
   AssetClass, OracleDatum, TreasuryDatum, TreasuryRedeemer,
 }
 
@@ -34,10 +35,9 @@ validator treasury(oracle_script_hash: ByteArray) {
     datum_opt: Option<TreasuryDatum>,
     redeemer: TreasuryRedeemer,
     own_ref: OutputReference,
-    ctx: ScriptContext,
+    tx: Transaction,
   ) -> Bool {
     expect Some(datum) = datum_opt
-    let tx: Transaction = ctx.transaction
 
     // Route based on redeemer action
     when redeemer.action is {
@@ -70,6 +70,7 @@ fn validate_payout(
       oracle_script_hash,
       tx.reference_inputs,
       datum.policy_id,
+      tx,
     )
 
   // CHECK 2: Verify vault contains enough payout_asset
@@ -119,6 +120,7 @@ fn validate_cancel(
       oracle_script_hash,
       tx.reference_inputs,
       datum.policy_id,
+      tx,
     )
 
   // 3. Funds must be returned to treasury owner
@@ -157,6 +159,7 @@ fn validate_refund(
       oracle_script_hash,
       tx.reference_inputs,
       datum.policy_id,
+      tx,
     )
 
   // 2. Transaction must be authorized by treasury owner
@@ -190,11 +193,12 @@ fn validate_refund(
 // HELPER FUNCTIONS
 // ============================================================================
 
-/// Checks reference inputs for an authentic Oracle trigger
+/// Checks reference inputs for an authentic Oracle trigger with freshness validation
 pub fn has_valid_oracle_trigger(
   oracle_script_hash: ByteArray,
   ref_inputs: List<Input>,
   policy_id: ByteArray,
+  tx: Transaction,
 ) -> Bool {
   let oracle_input_opt: Option<Input> =
     list.find(
@@ -212,7 +216,21 @@ pub fn has_valid_oracle_trigger(
       when oracle_input.output.datum is {
         InlineDatum(data) -> {
           expect oracle_datum: OracleDatum = data
-          oracle_datum.policy_id == policy_id && oracle_datum.trigger == True
+          // Basic match
+          let matches =
+            oracle_datum.policy_id == policy_id && oracle_datum.trigger == True
+
+          // Freshness: oracle timestamp must be within max_age_ms of tx upper bound
+          let fresh =
+            when tx.validity_range.upper_bound.bound_type is {
+              Finite(tx_upper) -> {
+                let age = tx_upper - oracle_datum.timestamp
+                age >= 0 && age <= oracle_datum.max_age_ms
+              }
+              _ -> False
+            }
+
+          matches && fresh
         }
         _ -> False
       }

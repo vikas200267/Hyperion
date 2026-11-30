@@ -6,12 +6,12 @@
 use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/assets
-use cardano/transaction.{OutputReference, ScriptContext, Transaction}
-use hyperion/contracts/phase3_types.{
-  Phase3OracleRedeemer, phase3_get_wind_speed, phase3_oracle_triggered,
-  phase3_verify_policy,
+use cardano/transaction.{OutputReference, Transaction}
+use phase3_types.{
+  phase3_get_wind_speed, phase3_oracle_triggered, phase3_verify_policy,
 }
-use hyperion/contracts/types.{
+use cardano/address.{Script, VerificationKey}
+use types.{
   CancelPolicy, CreatePolicy, ExpirePolicy, PolicyAction, PolicyState,
   TriggerPayout,
 }
@@ -22,29 +22,32 @@ validator parametric_insurance {
     datum_opt: Option<PolicyState>,
     redeemer: PolicyAction,
     _own_ref: OutputReference,
-    ctx: ScriptContext,
+    tx: Transaction,
   ) -> Bool {
     expect Some(policy) = datum_opt
-    let tx = ctx.transaction
 
     when redeemer is {
       CreatePolicy -> {
-        // Premium amount verification: check that an output receives at least premium_paid
-        let has_valid_premium =
+        // Premium must go to the declared treasury script address
+        let premium_to_treasury =
           list.any(
             tx.outputs,
             fn(output) {
-              assets.lovelace_of(output.value) >= policy.premium_paid
+              let is_treasury =
+                when output.address.payment_credential is {
+                  Script(hash) -> hash == policy.treasury_address
+                  _ -> False
+                }
+              is_treasury && assets.lovelace_of(output.value) >= policy.premium_paid
             },
           )
 
-        // Verify premium payment, coverage parameters, active status, and premium receipt
-        policy.premium_paid > 0 && policy.coverage_amount > 0 && policy.is_active && has_valid_premium
+        policy.premium_paid > 0 && policy.coverage_amount > 0 && policy.is_active && premium_to_treasury
       }
 
       TriggerPayout { oracle_redeemer } -> {
         // 1. Verify oracle was triggered in this transaction
-        expect phase3_oracle_triggered(policy.oracle_ref, ctx)
+        expect phase3_oracle_triggered(policy.oracle_ref, tx)
 
         // 2. Verify policy ID matches oracle trigger
         expect phase3_verify_policy(oracle_redeemer, policy.policy_id)
@@ -70,6 +73,21 @@ validator parametric_insurance {
         expect payout <= policy.coverage_amount
         expect payout > 0
 
+        // 7. Verify payout goes to policy owner
+        let payout_to_owner =
+          list.any(
+            tx.outputs,
+            fn(output) {
+              let is_owner =
+                when output.address.payment_credential is {
+                  VerificationKey(vkh) -> vkh == policy.owner
+                  _ -> False
+                }
+              is_owner && assets.lovelace_of(output.value) >= payout
+            },
+          )
+        expect payout_to_owner
+
         True
       }
 
@@ -79,8 +97,20 @@ validator parametric_insurance {
       }
 
       ExpirePolicy -> {
-        // REAL implementation: verify expiry slot has passed using transaction validity_range
-        verify_expiry(tx, policy.expiry_slot)
+        // Verify expiry slot has passed
+        expect verify_expiry(tx, policy.expiry_slot)
+        // Verify swept funds go to policy owner
+        let refund_to_owner =
+          list.any(
+            tx.outputs,
+            fn(output) {
+              when output.address.payment_credential is {
+                VerificationKey(vkh) -> vkh == policy.owner
+                _ -> False
+              }
+            },
+          )
+        refund_to_owner
       }
     }
   }
