@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.orm import Session
 from app.db import get_db, crud
 from app.services.oracle_signer import oracle_signer
+from app.services.cardano import cardano_service
 from app.api.ws import manager
 
 router = APIRouter()
@@ -123,7 +124,7 @@ def get_claim(claim_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{claim_id}/process", response_model=ClaimResponse)
-def process_claim(claim_id: str, req: ClaimProcessRequest, db: Session = Depends(get_db)):
+async def process_claim(claim_id: str, req: ClaimProcessRequest, db: Session = Depends(get_db)):
     """
     Process and adjudicate a claim.
     Validates cryptographic signature and threshold condition before approving payout.
@@ -195,6 +196,11 @@ def process_claim(claim_id: str, req: ClaimProcessRequest, db: Session = Depends
     # Mark policy claimed
     crud.update_policy(db, policy.id, {"status": "claimed"})
 
+    payout_status = "confirmed"
+    if req.payout_tx_hash and cardano_service.is_configured:
+        tx_check = await cardano_service.verify_transaction(req.payout_tx_hash)
+        payout_status = "confirmed" if tx_check.get("verified") else "pending_confirmation"
+
     # Log transaction
     crud.log_transaction(db, {
         "policy_id": policy.id,
@@ -202,7 +208,7 @@ def process_claim(claim_id: str, req: ClaimProcessRequest, db: Session = Depends
         "tx_type": "claim_payout",
         "amount": claim.payout_amount,
         "tx_hash": req.payout_tx_hash,
-        "status": "confirmed"
+        "status": payout_status
     })
 
     # Real-Time WebSocket Broadcast

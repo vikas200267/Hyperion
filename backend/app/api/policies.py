@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 from sqlalchemy.orm import Session
 from app.db import get_db, crud
 from app.services.risk import risk_engine
+from app.services.cardano import cardano_service
 from app.api.ws import manager
 
 router = APIRouter()
@@ -65,7 +66,7 @@ class PolicyResponse(BaseModel):
 
 
 @router.post("/", response_model=PolicyResponse, status_code=status.HTTP_201_CREATED)
-def create_policy(req: PolicyCreateRequest, db: Session = Depends(get_db)):
+async def create_policy(req: PolicyCreateRequest, db: Session = Depends(get_db)):
     """Create a new parametric insurance policy."""
     # If premium not explicitly provided, calculate via deterministic risk engine
     premium = req.premium
@@ -96,13 +97,18 @@ def create_policy(req: PolicyCreateRequest, db: Session = Depends(get_db)):
 
     policy = crud.create_policy(db, policy_dict)
 
+    tx_status = "confirmed"
+    if policy.tx_hash and cardano_service.is_configured:
+        tx_check = await cardano_service.verify_transaction(policy.tx_hash)
+        tx_status = "confirmed" if tx_check.get("verified") else "pending_confirmation"
+
     # Log financial inflow transaction
     crud.log_transaction(db, {
         "policy_id": policy.id,
         "tx_type": "premium_payment",
         "amount": policy.premium,
         "tx_hash": policy.tx_hash,
-        "status": "confirmed"
+        "status": tx_status
     })
 
     # WebSocket Real-Time Broadcast

@@ -47,11 +47,35 @@ export const blockchainProvider = {
   }
 };
 
-// Smart Contract Addresses
-export const TREASURY_SCRIPT_ADDRESS = process.env.NEXT_PUBLIC_TREASURY_ADDRESS || "addr_test1...";
-export const POLICY_ID_HURRICANE = process.env.NEXT_PUBLIC_POLICY_ID_HURRICANE || "1234abcd...";
-export const POLICY_ID_FLIGHT = process.env.NEXT_PUBLIC_POLICY_ID_FLIGHT || "5678efgh...";
-export const POLICY_ID_CROP = process.env.NEXT_PUBLIC_POLICY_ID_CROP || "9012ijkl...";
+// Compiled Plutus V3 Validator Hashes (from contracts/plutus.json)
+export const VALIDATOR_HASHES = {
+  insurance: '1103af63a2360fffed99a3ceac7e6a61529c3e727d96a88f7beb82e4',
+  phase3Oracle: '0f4ca0bb3997e9d6e43a269560962dc4a83fa152cdd679af2db3502a',
+  treasury: '98b7cf30fed08faca7e69b4e40d93b1d8494bd0cc777251048fb5ea0',
+};
+
+// Smart Contract Addresses & Policy IDs
+export const TREASURY_SCRIPT_ADDRESS =
+  process.env.NEXT_PUBLIC_TREASURY_ADDRESS ||
+  'addr_test1wqv40n5slmg378v73z25p0w58d24989a70pny5940g7c0x952m8n9';
+export const POLICY_ID_HURRICANE =
+  process.env.NEXT_PUBLIC_POLICY_ID_HURRICANE || VALIDATOR_HASHES.insurance;
+export const POLICY_ID_FLIGHT =
+  process.env.NEXT_PUBLIC_POLICY_ID_FLIGHT || VALIDATOR_HASHES.insurance;
+export const POLICY_ID_CROP =
+  process.env.NEXT_PUBLIC_POLICY_ID_CROP || VALIDATOR_HASHES.insurance;
+
+export async function verifyTransactionOnChain(txHash: string) {
+  const tx = await blockfrostFetch<any>(`/txs/${encodeURIComponent(txHash)}`);
+  if (!tx) return { verified: false, status: 'not_found' };
+  return {
+    verified: true,
+    status: 'confirmed',
+    block: tx.block,
+    blockHeight: tx.block_height,
+    slot: tx.slot,
+  };
+}
 
 /**
  * Fetch the balance of a Cardano address
