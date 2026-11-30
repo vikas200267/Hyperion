@@ -30,22 +30,43 @@ export function TrustDashboard() {
     }
   };
 
-  // Load a live cryptographic proof bundle
-  const loadSampleProof = async () => {
+  // Load a live cryptographic proof bundle from active policies & live weather telemetry
+  const loadLiveAttestation = async () => {
     try {
       setLoadingProof(true);
       fetchTreasury();
+
+      const [policiesRes, weatherRes] = await Promise.allSettled([
+        fetch('/api/policies'),
+        fetch('/api/weather?lat=25.7617&lon=-80.1918'),
+      ]);
+
+      let activePolicy: any = null;
+      if (policiesRes.status === 'fulfilled' && policiesRes.value.ok) {
+        const pData = await policiesRes.value.json();
+        const list = Array.isArray(pData) ? pData : pData.policies || [];
+        activePolicy = list[0] || null;
+      }
+
+      let liveWind = 0;
+      if (weatherRes.status === 'fulfilled' && weatherRes.value.ok) {
+        const wData = await weatherRes.value.json();
+        if (typeof wData.wind_speed === 'number') {
+          liveWind = wData.wind_speed;
+        }
+      }
+
       const res = await fetch('/api/proofs/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          policy_id: 'fa46816023cb5a85b991b10a28f804fc92bfec63b65cbddc7daae12e',
-          location_id: 'NOAA_KMIA',
-          wind_speed_ms: 28.5,
-          threshold_ms: 25.0,
-          latitude: 25.7617,
-          longitude: -80.1918,
-          on_chain_tx_hash: 'tx_cbor_preprod_e4c5b9...3a8f'
+          policy_id: activePolicy?.policy_id || activePolicy?.id || '00000000000000000000000000000000000000000000000000000000',
+          location_id: activePolicy?.location_name || 'NOAA_KMIA',
+          wind_speed_ms: liveWind,
+          threshold_ms: activePolicy?.trigger_wind_speed || 25.0,
+          latitude: activePolicy?.latitude ?? 25.7617,
+          longitude: activePolicy?.longitude ?? -80.1918,
+          on_chain_tx_hash: activePolicy?.tx_hash || null
         }),
       });
       const data = await res.json();
@@ -69,7 +90,7 @@ export function TrustDashboard() {
   };
 
   useEffect(() => {
-    loadSampleProof();
+    loadLiveAttestation();
     fetchTreasury();
   }, []);
 
@@ -118,7 +139,7 @@ export function TrustDashboard() {
           </p>
         </div>
         <button
-          onClick={loadSampleProof}
+          onClick={loadLiveAttestation}
           disabled={loadingProof}
           className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-all flex items-center gap-2 self-start md:self-auto"
         >
